@@ -1,6 +1,10 @@
 node_modules
 dist
 .env
+worker/.dev.vars
+worker/.dev.vars.*
+!worker/.dev.vars.example
+worker/.wrangler
 .DS_Store
 *.local
 *.tsbuildinfo
