@@ -4,10 +4,14 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
-    "build": "tsc --noEmit && vite build",
+    "dev": "sh -c 'wrangler dev --config worker/wrangler.toml & worker_pid=$!; trap \"kill $worker_pid 2>/dev/null\" EXIT INT TERM; vite --host 0.0.0.0'",
+    "build": "npm run check && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit && npm run worker:check",
+    "worker:check": "tsc --noEmit -p worker/tsconfig.json",
+    "worker:dev": "wrangler dev --config worker/wrangler.toml",
+    "worker:deploy": "wrangler deploy --config worker/wrangler.toml",
+    "worker:secret": "wrangler secret put API_KEY --config worker/wrangler.toml"
   },
   "dependencies": {
     "react": "^19.1.0",
@@ -18,6 +22,7 @@
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^4.6.0",
     "typescript": "~5.8.3",
-    "vite": "^7.0.0"
+    "vite": "^7.0.0",
+    "wrangler": "^4.110.0"
   }
 }

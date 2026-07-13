@@ -14,12 +14,12 @@ export async function callWorker<TResponse = unknown, TBody extends WorkerReques
   headers,
 }: WorkerCallOptions<TBody> = {}): Promise<TResponse> {
   const workerUrl = import.meta.env.VITE_WORKER_URL;
+  const baseUrl = import.meta.env.DEV ? "/worker" : workerUrl;
 
-  if (!workerUrl) {
+  if (!baseUrl) {
     throw new Error("Set VITE_WORKER_URL in .env before calling the Cloudflare Worker.");
   }
 
-  const baseUrl = import.meta.env.DEV ? "/worker" : workerUrl;
   const url = `${baseUrl.replace(/\/$/, "")}/${path.replace(/^\//, "")}`;
   const response = await fetch(url, {
     method,
