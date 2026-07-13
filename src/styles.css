@@ -1,0 +1,210 @@
+/* Placeholder styling: enough to make the loop legible and playtestable.
+   The real visual pass is its own task — this is not the design. */
+
+:root {
+  --bg: #14161c;
+  --panel: #1d212b;
+  --line: #2b3140;
+  --ink: #e8e6e1;
+  --muted: #9aa1af;
+  --accent: #c8a45c;
+  --hit: #6fbf73;
+  --error: #e06c6c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: ui-serif, Georgia, "Times New Roman", serif;
+  line-height: 1.5;
+}
+
+.app {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+
+.app-header h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.75rem;
+  letter-spacing: 0.02em;
+}
+
+.synopsis {
+  color: var(--muted);
+  font-size: 0.95rem;
+  margin: 0 0 2rem;
+}
+
+.scene {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 1.5rem;
+}
+
+.scene h2 {
+  margin-top: 0;
+  font-size: 1.2rem;
+  color: var(--accent);
+}
+
+.speaker {
+  margin-bottom: 0.25rem;
+}
+
+.dialogue,
+.statement {
+  font-size: 1.05rem;
+}
+
+.statement {
+  border-left: 3px solid var(--accent);
+  padding-left: 0.85rem;
+  margin: 1rem 0;
+}
+
+.press-response {
+  color: var(--muted);
+  font-style: italic;
+  padding-left: 0.85rem;
+}
+
+.hit {
+  color: var(--hit);
+  font-weight: 600;
+}
+
+.error {
+  color: var(--error);
+}
+
+.progress,
+.summary {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+button {
+  font: inherit;
+  background: #2a3040;
+  color: var(--ink);
+  border: 1px solid #3a4256;
+  border-radius: 4px;
+  padding: 0.45rem 0.9rem;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: #3a3320;
+}
+
+.actions,
+.statement-nav {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 1rem 0;
+}
+
+.statement-nav {
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+
+.evidence-list,
+.evidence-board,
+.juror-lines {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.evidence-list li,
+.evidence-board li {
+  display: grid;
+  grid-template-columns: minmax(12rem, auto) 1fr;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.evidence-list .summary,
+.evidence-board .summary {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.evidence-detail {
+  border: 1px dashed #3a4256;
+  border-radius: 4px;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0;
+}
+
+.credibility {
+  display: block;
+  margin: 1rem 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.credibility input {
+  display: block;
+  width: 100%;
+  max-width: 20rem;
+}
+
+.meters {
+  border-top: 1px solid var(--line);
+  padding-top: 0.75rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.meters p {
+  margin: 0.2rem 0;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem 1rem;
+}
+
+dt {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+dd {
+  margin: 0;
+}
+
+fieldset {
+  border: 1px solid #3a4256;
+  border-radius: 4px;
+  margin: 0 0 1rem;
+}
+
+.notice {
+  color: var(--accent);
+  font-size: 0.9rem;
+}
