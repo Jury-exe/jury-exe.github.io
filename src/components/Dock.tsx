@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useGame } from "../store/GameContext";
 import { discoveredEvidence, unlockedTimeline } from "../store/selectors";
 import type { EvidenceItem } from "../types/case";
+import { EvidenceTypeIcon, TabIcon } from "./Icon";
 
 type Tab = "evidence" | "notes" | "timeline";
 
@@ -42,6 +43,7 @@ export function Dock({ open, onClose }: { open: boolean; onClose: () => void }) 
             className="dock-tab"
             onClick={() => setTab(t)}
           >
+            <TabIcon tab={t} />
             {t}
             <span className="pill">{counts[t]}</span>
           </button>
@@ -64,7 +66,10 @@ export function Dock({ open, onClose }: { open: boolean; onClose: () => void }) 
                     className={`card ${openId === item.id ? "card--open" : ""}`}
                     onClick={() => setOpenId(openId === item.id ? null : item.id)}
                   >
-                    <span className="card-type">{TYPE_LABEL[item.type]}</span>
+                    <span className="card-type">
+                      <EvidenceTypeIcon type={item.type} />
+                      {TYPE_LABEL[item.type]}
+                    </span>
                     <span className="card-name">{item.name}</span>
                     <span className="card-summary">{item.summary}</span>
                     {openId === item.id && <span className="card-detail">{item.detail}</span>}

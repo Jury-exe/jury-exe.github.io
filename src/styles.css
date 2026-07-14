@@ -1,30 +1,61 @@
-/* Jury.exe — a courtroom seen through an old evidence terminal.
-   Chrome is monospace and clipped; testimony is serif and warm. Nothing is rounded, because
-   nothing in a courthouse is. Placeholder art only: portraits are initials in tinted plates. */
+/* Jury.exe — visual system, per the Art Bible (Production Baseline v1.0).
+   The register is editorial illustration on warm paper, not a terminal: Paper Warm ground,
+   Ink Umber linework, a geometric humanist sans for the interface and testimony, a document
+   monospace for anything quoted as an official record. Rounded corners throughout (courts are
+   procedural but administered by humans); hard corners are reserved for evidence.
+
+   Two rules from the bible are load-bearing and enforced here at the value level:
+   — Color never carries morality or truth-value (§1.3, §3.1, §5.9). No side of the case is
+     rendered in a "good/bad" hue; the two poles of any comparison sit in equal-weight
+     institutional neutrals, distinguished by position and label, never by red-vs-green.
+   — Semantic color (Warning / Success) is reserved for the player's own actions and flags
+     (§5.7) — never applied to a witness or a piece of evidence to suggest which side wins. */
 
 :root {
-  --ink: #0b0d12;
-  --ink-2: #11141c;
-  --panel: #161a24;
-  --panel-2: #1c2130;
-  --line: #29303f;
-  --line-soft: #212734;
+  /* Neutral base — "Courtroom Neutral" (§5.3). Paper Warm and Ink Umber are the two ends of
+     the entire value range; pure black and pure white are never used. */
+  --paper: #f4eee2;
+  --paper-shadow: #e4dbc9;
+  --paper-2: #efe7d8; /* interpolated recess between the two, for layered surfaces */
+  --ink: #2b241e;
+  --ink-mid: #5a5147;
+  --stone: #9c9488;
 
-  --text: #dfe3ea;
-  --muted: #8892a4;
-  --faint: #5d6678;
+  /* Institutional accent (§5.4) — the court's own blue, and the source of UI interactivity. */
+  --court-blue: #2e4a6b;
+  --court-blue-light: #6e8fb0;
 
-  --amber: #d8a24a; /* system chrome, the machine's voice */
-  --bone: #e6e0d2; /* testimony, the human voice */
-  --oxblood: #b4485a; /* the prosecution, and everything that costs you */
-  --sage: #6fae8a; /* the defense, and everything that helps */
-  --violet: #8b7fc7; /* the bench */
+  /* Semantic UI colors (§5.7) — player actions and flags only, never the world. */
+  --warning: #b8542e;
+  --success: #4a7a5c;
+  --interactive: #2e4a6b;
+  --hover: #4a6b8a;
+  --disabled: #c9c2b4;
 
-  --guilt: #b4485a;
-  --doubt: #6fae8a;
+  /* Location accents (§5.6) — used only as quiet, equal-weight neutrals in shared chrome.
+     Warm oak and cool court blue form the game's warm/cool material duality (§4.2), which is
+     how two-sided comparisons are told apart without a morality hue. */
+  --oak: #9c7a52;
+  --deliberation-amber: #c99a55;
+  --slate-teal: #4a6b6b;
+  --screen-blue: #3e6b8a;
+  --concrete: #7a8088;
 
-  --chrome: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
-  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  /* Type (§7.2). Primary: geometric sans with humanist warmth and rounded terminals
+     (Nunito Sans register) — the shape language rendered as letterforms. Document: a
+     monospace "official record" face for sworn statements, exhibit labels, transcripts. */
+  --sans: "Nunito Sans", "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --doc: "IBM Plex Mono", ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+
+  /* 8px base grid (§8.1). Radii: 12px cards, 4px small elements (§2.3, §8.1). */
+  --u: 8px;
+  --r-card: 12px;
+  --r-sm: 4px;
+
+  /* Motion (§8.9): 150–200ms ease-out for state, 300ms for panels. No bounce/elastic. */
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --t-state: 170ms;
+  --t-panel: 300ms;
 }
 
 * {
@@ -39,18 +70,25 @@ body,
 
 body {
   margin: 0;
-  background: var(--ink);
-  color: var(--text);
-  font-family: var(--chrome);
-  font-size: 15px;
-  line-height: 1.55;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 18px; /* Body baseline (§7.4) */
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   overflow: hidden; /* the page never scrolls; the stage and the dock do */
 }
 
 button {
   font: inherit;
   color: inherit;
+}
+
+/* One consistent focus treatment for keyboard/controller, matching hover (§8.7, §13.6). */
+:focus-visible {
+  outline: 3px solid var(--hover);
+  outline-offset: 2px;
 }
 
 /* ---------------------------------------------------------------- the frame */
@@ -61,51 +99,59 @@ button {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 2px minmax(0, 1fr);
   background:
-    radial-gradient(1200px 600px at 70% -10%, #1a2030 0%, transparent 70%),
-    var(--ink);
+    radial-gradient(1100px 520px at 72% -12%, #faf6ec 0%, transparent 70%),
+    var(--paper);
 }
 
 .bar {
   display: flex;
   align-items: center;
-  gap: 1.25rem;
-  padding: 0.7rem 1.1rem;
-  background: linear-gradient(var(--ink-2), var(--ink));
-  border-bottom: 1px solid var(--line);
+  gap: 20px;
+  padding: 12px 24px;
+  background: var(--paper);
+  border-bottom: 2px solid var(--ink);
 }
 
 .bar-id {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
+  gap: 12px;
   min-width: 0;
 }
 
 .glyph {
-  font-size: 1.4rem;
-  color: var(--amber);
-  line-height: 1;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--court-blue);
+}
+
+.glyph svg {
+  width: 26px;
+  height: 26px;
 }
 
 .bar h1 {
   margin: 0;
-  font-size: 0.95rem;
-  letter-spacing: 0.22em;
-  color: var(--bone);
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--ink);
 }
 
 .bar-id p {
   margin: 0;
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
-  color: var(--faint);
-  text-transform: uppercase;
+  font-family: var(--doc);
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  color: var(--ink-mid);
   white-space: nowrap;
 }
 
 .sep {
   padding: 0 0.4rem;
-  color: var(--line);
+  color: var(--stone);
 }
 
 .bar-scene {
@@ -114,10 +160,10 @@ button {
   margin: 0;
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  font-size: 0.8rem;
-  letter-spacing: 0.05em;
-  color: var(--muted);
+  gap: 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink-mid);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -125,48 +171,55 @@ button {
 
 .bar-seat {
   flex: none;
-  padding: 0.1rem 0.4rem;
-  border: 1px solid var(--line);
-  font-size: 0.62rem;
+  padding: 3px 8px;
+  border-radius: var(--r-sm);
+  background: var(--court-blue);
+  font-family: var(--doc);
+  font-size: 0.6rem;
   letter-spacing: 0.14em;
-  color: var(--amber);
+  color: var(--paper);
 }
 
 .bar-meter {
   flex: none;
-  width: 12rem;
+  width: 13rem;
 }
 
+/* Reasonable-doubt readout. Institutional Court Blue on a paper track — never a red-to-green
+   scale (§5.9), which would pre-judge the case. The mark is the "beyond reasonable doubt" line. */
 .meter {
   position: relative;
-  height: 6px;
-  background: var(--panel-2);
-  border: 1px solid var(--line);
+  height: 8px;
+  background: var(--paper-shadow);
+  border: 1px solid var(--ink-mid);
+  border-radius: var(--r-sm);
+  overflow: hidden;
 }
 
 .meter-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--guilt), var(--doubt));
-  transition: width 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  background: var(--court-blue);
+  transition: width 420ms var(--ease);
 }
 
 .meter-mark {
   position: absolute;
   top: -2px;
   bottom: -2px;
-  width: 1px;
-  background: var(--faint);
+  width: 2px;
+  background: var(--ink);
 }
 
 .meter-label {
-  margin: 0.3rem 0 0;
-  font-size: 0.6rem;
-  letter-spacing: 0.14em;
-  color: var(--faint);
+  margin: 6px 0 0;
+  font-family: var(--doc);
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  color: var(--ink-mid);
 }
 
 .meter-label strong {
-  color: var(--bone);
+  color: var(--ink);
 }
 
 .bar-tools {
@@ -174,21 +227,20 @@ button {
 }
 
 .progress {
-  background: var(--ink-2);
+  background: var(--paper-shadow);
 }
 
 .progress-fill {
   height: 2px;
-  background: var(--amber);
-  opacity: 0.5;
-  transition: width 400ms ease;
+  background: var(--oak);
+  transition: width 400ms var(--ease);
 }
 
 .stage {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 1.6rem 1.25rem 0;
+  padding: 32px 24px 0;
 }
 
 /* ---------------------------------------------------------------- scenes */
@@ -196,8 +248,8 @@ button {
 .scene {
   max-width: 46rem;
   margin: 0 auto;
-  padding-bottom: 1rem;
-  animation: rise 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  padding-bottom: 16px;
+  animation: rise 320ms var(--ease);
 }
 
 @keyframes rise {
@@ -208,144 +260,147 @@ button {
 }
 
 .scene-head {
-  margin-bottom: 1.4rem;
-  padding-bottom: 0.7rem;
-  border-bottom: 1px solid var(--line);
+  margin-bottom: 24px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--ink);
 }
 
 .scene-head h2 {
   margin: 0;
-  font-family: var(--serif);
-  font-size: 1.6rem;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  color: var(--bone);
+  font-size: 2.1rem; /* Display level (§7.4) */
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--ink);
 }
 
 .scene-phase {
-  margin: 0.3rem 0 0;
-  font-size: 0.68rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--amber);
+  margin: 8px 0 0;
+  font-family: var(--doc);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: var(--court-blue);
 }
 
 .prompt {
-  margin: 0 0 1.3rem;
-  font-family: var(--serif);
-  font-size: 1.05rem;
-  line-height: 1.7;
-  color: var(--text);
+  margin: 0 0 24px;
+  font-size: 1.15rem;
+  line-height: 1.5;
+  color: var(--ink);
   white-space: pre-line;
 }
 
 .prompt--large {
-  font-size: 1.25rem;
-  color: var(--bone);
+  font-size: 1.45rem;
+  font-weight: 700;
 }
 
 .empty {
-  padding: 1.2rem 0;
-  color: var(--faint);
-  font-size: 0.85rem;
+  padding: 20px 0;
+  color: var(--ink-mid);
+  font-size: 0.95rem;
 }
 
 .error {
-  padding: 2rem;
-  color: var(--oxblood);
+  padding: 32px;
+  color: var(--warning);
+  font-family: var(--doc);
 }
 
 /* ---------------------------------------------------------------- transcript */
 
 .transcript {
   list-style: none;
-  margin: 0 0 1rem;
+  margin: 0 0 16px;
   padding: 0;
   display: grid;
-  gap: 1.15rem;
+  gap: 20px;
 }
 
 .line {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.85rem;
+  gap: 14px;
   animation: rise 260ms ease-out;
 }
 
 .line-speaker {
-  margin: 0;
+  margin: 0 0 4px;
   display: flex;
   align-items: baseline;
-  gap: 0.6rem;
-  font-size: 0.68rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted);
+  gap: 10px;
+  font-size: 0.95rem;
+  font-weight: 800; /* Heading register for the name (§7.6), in Ink Umber, never an accent */
+  color: var(--ink);
 }
 
 .line-role {
-  font-size: 0.6rem;
-  letter-spacing: 0.1em;
-  color: var(--faint);
-  text-transform: none;
+  font-family: var(--doc);
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  color: var(--ink-mid);
 }
 
+/* Dialogue is the Primary sans at Body level (§7.6). The left rule marks the speaker's role
+   for wayfinding; the roles use equal-weight neutrals (warm/cool), never a morality hue. */
 .line-text {
-  margin: 0.2rem 0 0;
-  padding-left: 0.85rem;
-  border-left: 2px solid var(--line);
-  font-family: var(--serif);
-  font-size: 1.05rem;
-  line-height: 1.65;
-  color: var(--bone);
+  margin: 0;
+  padding-left: 14px;
+  border-left: 3px solid var(--stone);
+  font-size: 1.075rem;
+  line-height: 1.45;
+  color: var(--ink);
 }
 
 .line--bench .line-text {
-  border-color: var(--violet);
+  border-color: var(--court-blue);
 }
 .line--prosecution .line-text {
-  border-color: var(--oxblood);
+  border-color: var(--ink-mid);
 }
 .line--defense .line-text {
-  border-color: var(--sage);
+  border-color: var(--oak);
 }
 .line--witness .line-text {
-  border-color: var(--amber);
+  border-color: var(--slate-teal);
 }
 .line--jury .line-text {
-  border-color: var(--muted);
+  border-color: var(--stone);
 }
 
 .line--action {
   grid-template-columns: 1fr;
-  padding-left: 3.1rem;
+  padding-left: 50px;
 }
 
 .line--action p {
   margin: 0;
-  font-family: var(--serif);
   font-style: italic;
-  font-size: 0.95rem;
-  color: var(--faint);
+  font-size: 0.98rem;
+  color: var(--ink-mid);
 }
 
 .transcript--compact {
-  gap: 0.8rem;
+  gap: 12px;
 }
 
 /* ---------------------------------------------------------------- portraits */
 
+/* Placeholder plates: initials on a neutral institutional tint keyed to role (not morality).
+   Character signature accents are wardrobe-only (§5.5), so they are deliberately not used
+   here. Prosecution and defense sit at equal value — a warm/cool pair — echoing the bible's
+   "deliberately equal" prosecution and defense tables (§4.2). Real art drops in as <img>. */
 .portrait {
   flex: none;
   display: grid;
   place-items: center;
-  font-family: var(--chrome);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--ink);
-  background: var(--muted);
-  border: 1px solid rgba(0, 0, 0, 0.4);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  border-radius: var(--r-sm);
+  font-family: var(--sans);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--paper);
+  background: var(--stone);
+  border: 2px solid var(--ink);
   overflow: hidden;
 }
 
@@ -356,103 +411,131 @@ button {
 }
 
 .portrait--sm {
-  width: 2.25rem;
-  height: 2.25rem;
-  font-size: 0.72rem;
+  width: 40px;
+  height: 40px;
+  font-size: 0.8rem;
 }
 
 .portrait--md {
-  width: 3.25rem;
-  height: 3.25rem;
-  font-size: 0.95rem;
+  width: 56px;
+  height: 56px;
+  font-size: 1.05rem;
 }
 
 .portrait--bench {
-  background: var(--violet);
+  background: var(--court-blue);
 }
 .portrait--prosecution {
-  background: var(--oxblood);
+  background: var(--ink-mid);
 }
 .portrait--defense {
-  background: var(--sage);
+  background: var(--oak);
 }
 .portrait--witness {
-  background: var(--amber);
+  background: var(--slate-teal);
 }
 .portrait--jury {
-  background: #7f8ca3;
+  background: var(--stone);
 }
 .portrait--court {
-  background: #4a5265;
+  background: var(--stone);
 }
 
 /* ---------------------------------------------------------------- buttons */
 
+/* Three tiers (§8.5). Title case, never all-caps (§7.9). Hover = outline shift + a flat 2px
+   lift (§8.7) — a solid offset occlusion, never a blurred drop shadow (§2.12). */
 .btn {
-  padding: 0.5rem 0.95rem;
-  background: var(--panel-2);
-  border: 1px solid var(--line);
-  color: var(--text);
-  font-size: 0.72rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  min-height: 44px; /* touch target (§8.17) */
+  padding: 10px 20px;
+  border-radius: var(--r-card);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 700;
   cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+  transition:
+    border-color var(--t-state) var(--ease),
+    box-shadow var(--t-state) var(--ease),
+    transform var(--t-state) var(--ease),
+    background var(--t-state) var(--ease),
+    color var(--t-state) var(--ease);
 }
 
 .btn:hover:not(:disabled) {
-  border-color: var(--amber);
-  color: var(--bone);
+  border-color: var(--hover);
+  transform: translateY(-2px);
+  box-shadow: 0 3px 0 rgba(43, 36, 30, 0.22);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: none;
 }
 
 .btn:disabled {
-  opacity: 0.35;
+  color: var(--stone);
+  border-color: var(--disabled);
+  background: var(--paper-2);
   cursor: not-allowed;
 }
 
 .btn--primary {
-  background: var(--amber);
-  border-color: var(--amber);
-  color: #16130c;
-  font-weight: 600;
+  background: var(--interactive);
+  border-color: var(--interactive);
+  color: var(--paper);
 }
 
 .btn--primary:hover:not(:disabled) {
-  background: #e6b05c;
-  border-color: #e6b05c;
-  color: #16130c;
+  background: var(--hover);
+  border-color: var(--hover);
+  color: var(--paper);
 }
 
 .btn--ghost {
   background: transparent;
+  border-color: transparent;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--stone);
+}
+
+.btn--ghost:hover:not(:disabled) {
+  box-shadow: none;
+  transform: none;
+  text-decoration-color: var(--hover);
+  color: var(--hover);
 }
 
 .btn--flag[aria-pressed="true"] {
-  border-color: var(--oxblood);
-  color: var(--oxblood);
+  border-color: var(--warning);
+  color: var(--warning);
 }
 
 .actions {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 12px;
   flex-wrap: wrap;
-  margin: 1.2rem 0;
+  margin: 24px 0;
 }
 
 .actions--sticky {
   position: sticky;
   bottom: 0;
-  margin: 1.2rem 0 0;
-  padding: 0.9rem 0 1.2rem;
-  background: linear-gradient(transparent, var(--ink) 35%);
+  margin: 24px 0 0;
+  padding: 16px 0 24px;
+  background: linear-gradient(transparent, var(--paper) 40%);
 }
 
 .counter {
-  font-size: 0.66rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--faint);
+  font-family: var(--doc);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  color: var(--ink-mid);
 }
 
 /* ---------------------------------------------------------------- cross-examination */
@@ -460,110 +543,118 @@ button {
 .witness-slab {
   display: flex;
   align-items: center;
-  gap: 0.9rem;
-  padding: 0.9rem;
-  margin-bottom: 1.2rem;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--amber);
+  gap: 16px;
+  padding: 16px;
+  margin-bottom: 24px;
+  background: var(--paper-shadow);
+  border: 2px solid var(--ink);
+  border-radius: var(--r-card);
 }
 
 .witness-name {
   margin: 0;
-  font-family: var(--serif);
-  font-size: 1.15rem;
-  color: var(--bone);
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--ink);
 }
 
 .witness-role {
-  margin: 0;
-  font-size: 0.66rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--faint);
+  margin: 2px 0 0;
+  font-family: var(--doc);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  color: var(--ink-mid);
 }
 
 .witness-bio {
-  margin: 0.4rem 0 0;
-  font-family: var(--serif);
-  font-size: 0.92rem;
-  color: var(--muted);
+  margin: 8px 0 0;
+  font-size: 0.95rem;
+  color: var(--ink-mid);
 }
 
+/* A sworn statement is quoted, official record → document face (§7.7). */
 .statement {
-  margin: 0 0 1rem;
-  padding: 1.3rem 1.4rem;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--bone);
+  margin: 0 0 16px;
+  padding: 24px;
+  background: var(--paper-shadow);
+  border: 2px solid var(--ink);
+  border-left: 6px solid var(--ink);
+  border-radius: var(--r-card);
 }
 
 .statement p {
   margin: 0;
-  font-family: var(--serif);
-  font-size: 1.25rem;
-  line-height: 1.6;
-  color: var(--bone);
+  font-family: var(--doc);
+  font-size: 1.05rem;
+  line-height: 1.55;
+  color: var(--ink);
 }
 
+/* A contradiction the player personally identified — Warning is permitted on the UI chrome
+   around the statement, never on the words themselves as a verdict (§5.9). */
 .statement--broken {
-  border-left-color: var(--sage);
+  border-left-color: var(--warning);
 }
 
 .statement--broken > p:first-child {
   text-decoration: line-through;
-  text-decoration-color: var(--sage);
-  text-decoration-thickness: 1px;
-  color: var(--muted);
+  text-decoration-color: var(--warning);
+  text-decoration-thickness: 2px;
+  color: var(--ink-mid);
 }
 
 .press {
-  margin-top: 1rem !important;
-  padding-top: 0.9rem;
-  border-top: 1px dashed var(--line);
-  font-size: 1.05rem !important;
+  margin-top: 16px !important;
+  padding-top: 14px;
+  border-top: 2px dashed var(--stone);
+  font-size: 1rem !important;
   font-style: italic;
-  color: var(--muted) !important;
+  color: var(--ink-mid) !important;
 }
 
 .press-tag {
   display: block;
-  margin-bottom: 0.3rem;
-  font-family: var(--chrome);
+  margin-bottom: 4px;
+  font-family: var(--doc);
   font-style: normal;
-  font-size: 0.6rem;
-  letter-spacing: 0.16em;
-  color: var(--amber);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  color: var(--court-blue);
 }
 
+/* Feedback on the player's own move (did you catch the contradiction) → semantic
+   Success/Warning (§5.7). This is action feedback, not a claim about the case. */
 .verdict-line {
-  margin: 0 0 1rem;
-  font-size: 0.72rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  margin: 0 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  font-weight: 700;
 }
 
 .verdict-line--hit {
-  color: var(--sage);
+  color: var(--success);
 }
 
 .verdict-line--miss {
-  color: var(--oxblood);
+  color: var(--warning);
 }
 
 .board {
-  padding: 1rem;
-  margin-bottom: 1rem;
-  background: var(--ink-2);
-  border: 1px dashed var(--line);
+  padding: 16px;
+  margin-bottom: 16px;
+  background: var(--paper-2);
+  border: 2px dashed var(--stone);
+  border-radius: var(--r-card);
 }
 
 .board-head {
-  margin: 0 0 0.8rem;
-  font-size: 0.66rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--amber);
+  margin: 0 0 12px;
+  font-family: var(--doc);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  color: var(--court-blue);
 }
 
 /* ---------------------------------------------------------------- exhibits */
@@ -571,75 +662,82 @@ button {
 .exhibit-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-  gap: 0.6rem;
+  gap: 12px;
 }
 
 .exhibit {
   display: grid;
-  gap: 0.25rem;
-  padding: 0.8rem;
+  gap: 4px;
+  padding: 16px;
   text-align: left;
-  background: var(--panel);
-  border: 1px solid var(--line);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: var(--r-card);
   cursor: pointer;
-  transition: border-color 140ms ease, transform 140ms ease;
+  transition:
+    border-color var(--t-state) var(--ease),
+    box-shadow var(--t-state) var(--ease),
+    transform var(--t-state) var(--ease);
 }
 
 .exhibit:hover {
-  border-color: var(--amber);
-  transform: translateY(-1px);
+  border-color: var(--hover);
+  transform: translateY(-2px);
+  box-shadow: 0 3px 0 rgba(43, 36, 30, 0.16);
 }
 
 .exhibit--active {
-  border-color: var(--amber);
-  background: var(--panel-2);
+  border-color: var(--court-blue);
+  background: var(--paper-shadow);
 }
 
 .exhibit--new {
-  border-left: 3px solid var(--amber);
+  border-left: 6px solid var(--court-blue);
 }
 
 .exhibit-mark {
+  font-family: var(--doc);
   font-size: 0.7rem;
-  color: var(--amber);
+  letter-spacing: 0.06em;
+  color: var(--court-blue);
 }
 
 .exhibit-name {
-  font-family: var(--serif);
-  font-size: 1rem;
-  color: var(--bone);
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--ink);
 }
 
 .exhibit-summary {
-  font-size: 0.72rem;
-  line-height: 1.45;
-  color: var(--faint);
+  font-family: var(--doc);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--ink-mid);
 }
 
 /* ---------------------------------------------------------------- readouts */
 
 .readout {
-  margin: 1.3rem 0;
-  padding: 1.1rem 1.2rem;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--amber);
+  margin: 24px 0;
+  padding: 20px 24px;
+  background: var(--paper-shadow);
+  border: 2px solid var(--ink);
+  border-left: 6px solid var(--court-blue);
+  border-radius: var(--r-card);
 }
 
 .readout h3 {
-  margin: 0 0 0.5rem;
-  font-family: var(--serif);
-  font-size: 1.1rem;
-  font-weight: 500;
-  color: var(--bone);
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--ink);
 }
 
 .readout p {
-  margin: 0 0 0.6rem;
-  font-family: var(--serif);
-  font-size: 1rem;
-  line-height: 1.65;
-  color: var(--text);
+  margin: 0 0 10px;
+  font-size: 1.02rem;
+  line-height: 1.5;
+  color: var(--ink);
   white-space: pre-line;
 }
 
@@ -648,43 +746,45 @@ button {
 }
 
 .readout-meta {
-  font-family: var(--chrome) !important;
-  font-size: 0.66rem !important;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--faint) !important;
+  font-family: var(--doc) !important;
+  font-size: 0.68rem !important;
+  letter-spacing: 0.06em;
+  color: var(--ink-mid) !important;
 }
 
 .readout-teach {
-  padding-top: 0.7rem;
-  border-top: 1px solid var(--line-soft);
-  color: var(--muted) !important;
+  padding-top: 12px;
+  border-top: 2px solid var(--stone);
+  color: var(--ink-mid) !important;
   font-size: 0.95rem !important;
 }
 
+/* Player-answer correctness → semantic Success/Warning (action feedback, §5.7). */
 .readout--right {
-  border-left-color: var(--sage);
+  border-left-color: var(--success);
 }
 .readout--wrong {
-  border-left-color: var(--oxblood);
+  border-left-color: var(--warning);
 }
+
+/* Verdict-outcome banners → neutral institutional tones, never red/green (§5.9).
+   Guilty = Court Blue, Not guilty = Warm Oak (equal-weight warm/cool), Hung = neutral ink. */
 .readout--guilty {
-  border-left-color: var(--guilt);
+  border-left-color: var(--court-blue);
 }
 .readout--not_guilty {
-  border-left-color: var(--sage);
+  border-left-color: var(--oak);
 }
 .readout--hung {
-  border-left-color: var(--amber);
+  border-left-color: var(--ink-mid);
 }
 
 .mistakes {
-  margin: 0.5rem 0 0.8rem;
-  padding-left: 1.1rem;
+  margin: 8px 0 12px;
+  padding-left: 18px;
   display: grid;
-  gap: 0.45rem;
-  font-family: var(--serif);
-  color: var(--text);
+  gap: 8px;
+  color: var(--ink);
 }
 
 /* ---------------------------------------------------------------- choices */
@@ -694,51 +794,78 @@ button {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.55rem;
+  gap: 10px;
 }
 
 .option {
+  position: relative;
   width: 100%;
-  padding: 0.9rem 1.05rem;
+  min-height: 44px;
+  padding: 16px 18px;
   text-align: left;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--line);
-  font-family: var(--serif);
-  font-size: 1.02rem;
-  line-height: 1.5;
-  color: var(--text);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-left: 4px solid var(--stone);
+  border-radius: var(--r-card);
+  font-size: 1.05rem;
+  line-height: 1.4;
+  color: var(--ink);
   cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease, opacity 200ms ease;
+  transition:
+    border-color var(--t-state) var(--ease),
+    box-shadow var(--t-state) var(--ease),
+    transform var(--t-state) var(--ease),
+    background var(--t-state) var(--ease),
+    opacity var(--t-panel) var(--ease);
 }
 
 .option:hover:not(:disabled) {
-  border-left-color: var(--amber);
-  background: var(--panel-2);
+  border-left-color: var(--hover);
+  transform: translateY(-2px);
+  box-shadow: 0 3px 0 rgba(43, 36, 30, 0.14);
 }
 
 .option:disabled {
   cursor: default;
 }
 
+/* Selected = Interactive Default border + circle check (§8.8), not a full color fill. */
 .option--chosen {
-  border-left-color: var(--amber);
-  background: var(--panel-2);
-  color: var(--bone);
+  border-color: var(--court-blue);
+  border-left-color: var(--court-blue);
+  background: var(--paper-shadow);
+}
+
+/* Circle-check accent (§8.8) — the decision reuses the circle-as-voice shape (§2.1). */
+.option--chosen::after {
+  content: "✓";
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--court-blue);
+  color: var(--paper);
+  font-size: 0.7rem;
+  font-weight: 800;
 }
 
 .option--dimmed {
-  opacity: 0.32;
+  opacity: 0.35;
 }
 
+/* Quiz correctness → semantic Success/Warning (action feedback). */
 .option--right {
-  border-left-color: var(--sage);
-  background: rgba(111, 174, 138, 0.08);
+  border-left-color: var(--success);
+  background: rgba(74, 122, 92, 0.1);
 }
 
 .option--wrong {
-  border-left-color: var(--oxblood);
-  background: rgba(180, 72, 90, 0.08);
+  border-left-color: var(--warning);
+  background: rgba(184, 84, 46, 0.1);
 }
 
 .option-q {
@@ -751,86 +878,96 @@ button {
 
 .options--scale .option {
   text-align: center;
-  font-size: 0.92rem;
+  font-size: 0.95rem;
 }
 
 .options--ballot {
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
 }
 
+/* Voting is the game's weightiest action → generous card targets (§8.14). */
 .options--ballot .option {
   text-align: center;
-  font-size: 1.1rem;
-  padding: 1.2rem 1rem;
+  font-size: 1.2rem;
+  font-weight: 700;
+  padding: 24px 16px;
 }
 
 .option--guilty.option--chosen {
-  border-left-color: var(--guilt);
+  border-left-color: var(--court-blue);
 }
 
 .option--not_guilty.option--chosen {
-  border-left-color: var(--doubt);
+  border-left-color: var(--oak);
 }
 
 .chatter {
   list-style: none;
-  margin: 0 0 1.4rem;
-  padding: 1rem;
+  margin: 0 0 24px;
+  padding: 16px;
   display: grid;
-  gap: 0.9rem;
-  background: var(--ink-2);
-  border: 1px solid var(--line-soft);
+  gap: 14px;
+  background: var(--paper-2);
+  border: 2px solid var(--stone);
+  border-radius: var(--r-card);
 }
 
 .chatter li {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.8rem;
+  gap: 12px;
 }
 
 .chatter .line-text {
-  border-left-color: var(--line);
-  font-size: 0.98rem;
+  border-left-color: var(--stone);
+  font-size: 1rem;
 }
 
 .chatter--guilty .line-text {
-  border-left-color: var(--guilt);
+  border-left-color: var(--court-blue);
 }
 
 .chatter--not_guilty .line-text {
-  border-left-color: var(--doubt);
+  border-left-color: var(--oak);
 }
 
 .exchanges {
   display: grid;
-  gap: 0.8rem;
+  gap: 12px;
 }
 
 /* ---------------------------------------------------------------- ledger */
 
+/* The balance of what the player has weighed. The two columns are told apart by heading and
+   position, in equal-weight neutrals — no "supports guilt / supports innocence" color (§1.5). */
 .ledger {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  border: 1px solid var(--line);
-  background: var(--panel);
+  border: 2px solid var(--ink);
+  border-radius: var(--r-card);
+  overflow: hidden;
+  background: var(--paper);
 }
 
 .ledger-head {
   margin: 0;
-  padding: 0.7rem 1rem;
-  font-size: 0.66rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  border-bottom: 1px solid var(--line);
+  padding: 14px 16px;
+  font-family: var(--doc);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+  border-bottom: 2px solid var(--ink);
 }
 
 .ledger-head--guilt {
-  color: var(--guilt);
+  color: var(--court-blue);
+  border-bottom-color: var(--court-blue);
 }
 
 .ledger-head--doubt {
-  color: var(--doubt);
-  border-left: 1px solid var(--line);
+  color: var(--oak);
+  border-left: 2px solid var(--ink);
+  border-bottom-color: var(--oak);
 }
 
 .ledger-row {
@@ -839,20 +976,19 @@ button {
 
 .ledger-cell {
   margin: 0;
-  padding: 0.85rem 1rem;
-  font-family: var(--serif);
-  font-size: 0.98rem;
-  line-height: 1.5;
-  border-bottom: 1px solid var(--line-soft);
+  padding: 14px 16px;
+  font-size: 1rem;
+  line-height: 1.45;
+  border-bottom: 1px solid var(--paper-shadow);
 }
 
 .ledger-cell--doubt {
-  border-left: 1px solid var(--line);
-  color: var(--bone);
+  border-left: 2px solid var(--ink);
+  color: var(--ink);
 }
 
 .ledger-cell--guilt {
-  color: var(--muted);
+  color: var(--ink);
 }
 
 /* ---------------------------------------------------------------- ballots */
@@ -860,165 +996,172 @@ button {
 .tally {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 1px;
-  margin: 1.3rem 0;
-  background: var(--line);
-  border: 1px solid var(--line);
+  gap: 2px;
+  margin: 24px 0;
+  background: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: var(--r-card);
+  overflow: hidden;
 }
 
 .tally-col {
-  padding: 1rem;
+  padding: 16px;
   text-align: center;
-  background: var(--panel);
+  background: var(--paper);
 }
 
 .tally-count {
   margin: 0;
-  font-family: var(--serif);
-  font-size: 2rem;
-  color: var(--bone);
+  font-size: 2.4rem;
+  font-weight: 800;
+  color: var(--ink);
 }
 
 .tally-label {
-  margin: 0;
-  font-size: 0.62rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--faint);
+  margin: 4px 0 0;
+  font-family: var(--doc);
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  color: var(--ink-mid);
 }
 
 .tally-col--guilty .tally-count {
-  color: var(--guilt);
+  color: var(--court-blue);
 }
 
 .tally-col--not_guilty .tally-count {
-  color: var(--doubt);
+  color: var(--oak);
 }
 
 .ballots {
   list-style: none;
-  margin: 1.2rem 0;
+  margin: 24px 0;
   padding: 0;
   display: grid;
-  gap: 0.5rem;
+  gap: 8px;
 }
 
 .ballot {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.8rem;
-  padding: 0.7rem 0.9rem;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--line);
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-left: 4px solid var(--stone);
+  border-radius: var(--r-card);
 }
 
 .ballot--guilty {
-  border-left-color: var(--guilt);
+  border-left-color: var(--court-blue);
 }
 .ballot--not_guilty {
-  border-left-color: var(--doubt);
+  border-left-color: var(--oak);
 }
 .ballot--undecided {
-  border-left-color: var(--faint);
+  border-left-color: var(--stone);
 }
 .ballot--player {
-  background: var(--panel-2);
+  background: var(--paper-shadow);
 }
 
 .ballot .line-text {
   border: none;
   padding-left: 0;
-  font-size: 0.95rem;
-  color: var(--muted);
+  font-size: 0.98rem;
+  color: var(--ink-mid);
 }
 
 .ballot-vote {
-  font-size: 0.66rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--bone);
+  font-family: var(--doc);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  color: var(--ink);
 }
 
 /* ---------------------------------------------------------------- reveal + report */
 
 .reveal p {
-  margin: 0 0 1.1rem;
-  font-family: var(--serif);
-  font-size: 1.08rem;
-  line-height: 1.75;
-  color: var(--text);
+  margin: 0 0 18px;
+  font-size: 1.12rem;
+  line-height: 1.6;
+  color: var(--ink);
   animation: rise 400ms ease-out;
 }
 
 .reveal-lead {
   font-size: 1.6rem !important;
-  color: var(--oxblood) !important;
-  letter-spacing: 0.01em;
+  font-weight: 800;
+  color: var(--ink) !important;
+  line-height: 1.2;
 }
 
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: 1px;
-  margin: 1.4rem 0;
-  background: var(--line);
-  border: 1px solid var(--line);
+  gap: 2px;
+  margin: 24px 0;
+  background: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: var(--r-card);
+  overflow: hidden;
 }
 
 .stat {
-  padding: 1rem;
-  background: var(--panel);
+  padding: 16px;
+  background: var(--paper);
 }
 
 .stat-value {
   margin: 0;
-  font-family: var(--serif);
-  font-size: 1.9rem;
+  font-size: 2rem;
+  font-weight: 800;
   line-height: 1.1;
-  color: var(--bone);
+  color: var(--ink);
 }
 
 .stat-value span {
   font-size: 1rem;
-  color: var(--faint);
+  color: var(--ink-mid);
 }
 
 .stat-label {
-  margin: 0.35rem 0 0;
-  font-size: 0.62rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--faint);
+  margin: 6px 0 0;
+  font-family: var(--doc);
+  font-size: 0.64rem;
+  letter-spacing: 0.06em;
+  color: var(--ink-mid);
 }
 
 .report {
   display: grid;
   grid-template-columns: minmax(10rem, auto) 1fr;
-  gap: 0.7rem 1.2rem;
-  margin: 1.4rem 0;
-  padding-top: 1.2rem;
-  border-top: 1px solid var(--line);
+  gap: 12px 24px;
+  margin: 24px 0;
+  padding-top: 24px;
+  border-top: 2px solid var(--ink);
 }
 
 .report dt {
-  font-size: 0.66rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--faint);
-  padding-top: 0.2rem;
+  font-family: var(--doc);
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+  color: var(--ink-mid);
+  padding-top: 2px;
 }
 
 .report dd {
   margin: 0;
-  font-family: var(--serif);
   font-size: 1rem;
-  color: var(--text);
+  color: var(--ink);
 }
 
-/* ---------------------------------------------------------------- the dock */
+/* ---------------------------------------------------------------- the dock (Notebook) */
 
+/* The player's Notebook (§8.2, §4.10): warm ruled paper, hand-cut tabs. It is the player's
+   own tool within the same fair institutional world as the trial, so it shares the base
+   palette rather than reading as a separate, more "subjective" space. */
 .dock {
   position: fixed;
   inset: 0 0 0 auto;
@@ -1026,21 +1169,22 @@ button {
   width: min(24rem, 100vw);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  background: var(--ink-2);
-  border-left: 1px solid var(--line);
+  background: var(--paper);
+  border-left: 2px solid var(--ink);
   transform: translateX(100%);
-  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform var(--t-panel) var(--ease);
 }
 
 .dock--open {
   transform: translateX(0);
-  box-shadow: -24px 0 60px rgba(0, 0, 0, 0.5);
+  box-shadow: -4px 0 0 rgba(43, 36, 30, 0.18);
 }
 
 .dock-tabs {
   display: flex;
   align-items: stretch;
-  border-bottom: 1px solid var(--line);
+  background: var(--paper-shadow);
+  border-bottom: 2px solid var(--ink);
 }
 
 .dock-tab {
@@ -1048,37 +1192,52 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
-  padding: 0.9rem 0.3rem;
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px 8px;
   background: transparent;
   border: none;
-  border-bottom: 2px solid transparent;
-  font-size: 0.64rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--faint);
+  border-bottom: 3px solid transparent;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: capitalize;
+  color: var(--ink-mid);
   cursor: pointer;
+  transition: color var(--t-state) var(--ease), border-color var(--t-state) var(--ease);
+}
+
+.dock-tab svg {
+  width: 18px;
+  height: 18px;
 }
 
 .dock-tab[aria-selected="true"] {
-  color: var(--amber);
-  border-bottom-color: var(--amber);
+  color: var(--court-blue);
+  border-bottom-color: var(--court-blue);
+  background: var(--paper);
 }
 
 .pill {
-  padding: 0.05rem 0.35rem;
-  background: var(--panel-2);
-  border: 1px solid var(--line);
-  font-size: 0.6rem;
-  color: var(--muted);
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--court-blue);
+  font-family: var(--doc);
+  font-size: 0.62rem;
+  color: var(--paper);
+}
+
+.dock-tab[aria-selected="false"] .pill {
+  background: var(--stone);
 }
 
 .dock-close {
-  padding: 0 0.9rem;
+  padding: 0 16px;
   background: transparent;
   border: none;
-  border-left: 1px solid var(--line);
-  color: var(--faint);
+  border-left: 2px solid var(--ink);
+  color: var(--ink-mid);
+  font-size: 1rem;
   cursor: pointer;
 }
 
@@ -1086,7 +1245,14 @@ button {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 1rem;
+  padding: 16px;
+  /* Ruled-paper motif built as flat repeating rule-lines, never a scanned texture (§4.10). */
+  background-image: repeating-linear-gradient(
+    var(--paper) 0,
+    var(--paper) 31px,
+    var(--paper-shadow) 31px,
+    var(--paper-shadow) 32px
+  );
 }
 
 .cards,
@@ -1095,122 +1261,145 @@ button {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.5rem;
+  gap: 8px;
 }
 
 .card {
   width: 100%;
   display: grid;
-  gap: 0.25rem;
-  padding: 0.75rem;
+  gap: 4px;
+  padding: 16px;
   text-align: left;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--line);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-left: 4px solid var(--stone);
+  border-radius: var(--r-card);
   cursor: pointer;
+  transition: border-color var(--t-state) var(--ease);
 }
 
 .card:hover,
 .card--open {
-  border-left-color: var(--amber);
+  border-left-color: var(--court-blue);
 }
 
+/* Evidence-card header: category icon + a document-face type tag (§8.4, §8.15). */
 .card-type {
-  font-size: 0.55rem;
-  letter-spacing: 0.18em;
-  color: var(--faint);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--doc);
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  color: var(--ink-mid);
+}
+
+.card-type svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ink);
 }
 
 .card-name {
-  font-family: var(--serif);
-  font-size: 0.98rem;
-  color: var(--bone);
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--ink);
 }
 
 .card-summary {
-  font-size: 0.72rem;
-  line-height: 1.45;
-  color: var(--muted);
+  font-family: var(--doc);
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: var(--ink-mid);
 }
 
 .card-detail {
-  margin-top: 0.5rem;
-  padding-top: 0.6rem;
-  border-top: 1px dashed var(--line);
-  font-family: var(--serif);
-  font-size: 0.88rem;
-  line-height: 1.6;
-  color: var(--text);
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 2px dashed var(--stone);
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--ink);
 }
 
 .notes li {
-  padding: 0.7rem 0.8rem;
-  background: var(--panel);
-  border-left: 2px solid var(--sage);
-  font-family: var(--serif);
-  font-size: 0.9rem;
-  line-height: 1.55;
-  color: var(--text);
+  padding: 12px 14px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-left: 4px solid var(--success);
+  border-radius: var(--r-card);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--ink);
 }
 
+/* Timeline (§8.3): confirmed facts are solid markers, contested/inferred are outlined —
+   uncertainty as literal negative space, never a color (§1.5). */
 .timeline {
   list-style: none;
   margin: 0;
-  padding: 0 0 0 0.4rem;
+  padding: 0 0 0 6px;
   display: grid;
-  gap: 0.9rem;
-  border-left: 1px solid var(--line);
+  gap: 14px;
+  border-left: 2px solid var(--ink);
 }
 
 .tl {
   position: relative;
   display: grid;
-  gap: 0.1rem;
-  padding-left: 0.9rem;
+  gap: 2px;
+  padding-left: 14px;
 }
 
 .tl::before {
   content: "";
   position: absolute;
-  left: -0.31rem;
-  top: 0.45rem;
-  width: 7px;
-  height: 7px;
-  background: var(--faint);
-  border: 1px solid var(--ink-2);
+  left: -0.44rem;
+  top: 0.4rem;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--ink);
+  border: 2px solid var(--ink);
+}
+
+/* Contested / player-inferred placements read as an unfilled marker. */
+.tl--disputed::before {
+  background: var(--paper);
 }
 
 .tl--record::before {
-  background: var(--amber);
+  background: var(--court-blue);
+  border-color: var(--court-blue);
 }
 .tl--defense::before {
-  background: var(--sage);
+  background: var(--oak);
+  border-color: var(--oak);
 }
 .tl--prosecution::before {
-  background: var(--oxblood);
-}
-.tl--disputed::before {
-  background: var(--violet);
+  background: var(--ink-mid);
+  border-color: var(--ink-mid);
 }
 
 .tl-time {
-  font-size: 0.66rem;
-  letter-spacing: 0.1em;
-  color: var(--bone);
+  font-family: var(--doc);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  color: var(--ink);
 }
 
 .tl-text {
-  font-family: var(--serif);
-  font-size: 0.88rem;
-  line-height: 1.5;
-  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--ink-mid);
 }
 
 .tl-source {
-  font-size: 0.55rem;
-  letter-spacing: 0.16em;
+  font-family: var(--doc);
+  font-size: 0.58rem;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--faint);
+  color: var(--stone);
 }
 
 /* ---------------------------------------------------------------- wide screens */
@@ -1227,10 +1416,10 @@ button {
   }
 
   .stage {
-    padding: 2rem 2rem 0;
+    padding: 40px 40px 0;
   }
 
-  /* The dock stops being a drawer and becomes furniture. */
+  /* The Notebook stops being a drawer and becomes furniture. */
   .dock {
     position: static;
     width: auto;
@@ -1245,9 +1434,14 @@ button {
 }
 
 @media (max-width: 640px) {
+  body {
+    font-size: 17px;
+  }
+
   .bar {
     flex-wrap: wrap;
-    gap: 0.6rem 1rem;
+    gap: 10px 16px;
+    padding: 12px 16px;
   }
 
   .bar-scene {
@@ -1256,7 +1450,15 @@ button {
   }
 
   .bar-meter {
-    width: 8rem;
+    width: 9rem;
+  }
+
+  .stage {
+    padding: 24px 16px 0;
+  }
+
+  .scene-head h2 {
+    font-size: 1.7rem;
   }
 
   .ledger {
@@ -1270,10 +1472,11 @@ button {
 
   .ledger-cell--guilt {
     border-bottom: none;
-    padding-bottom: 0.2rem;
+    padding-bottom: 2px;
   }
 }
 
+/* Reduce-motion (§13.4): kill decorative motion, keep the UI legible and calm. */
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;

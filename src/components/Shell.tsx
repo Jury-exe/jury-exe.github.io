@@ -3,6 +3,7 @@ import { doubtLevel } from "../engine/jurors";
 import { currentScene } from "../engine/sceneMachine";
 import { useGame } from "../store/GameContext";
 import { Dock } from "./Dock";
+import { GavelIcon } from "./Icon";
 import { SceneRouter } from "./SceneRouter";
 
 /**
@@ -23,7 +24,7 @@ export function Shell() {
       <header className="bar">
         <div className="bar-id">
           <span className="glyph" aria-hidden="true">
-            ⟠
+            <GavelIcon />
           </span>
           <div>
             <h1>JURY.EXE</h1>
