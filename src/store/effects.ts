@@ -30,6 +30,12 @@ export function applyEffect(state: GameState, effect: Effect): GameState {
         discoveredEvidence: withUnique(state.discoveredEvidence, effect.evidenceId),
       };
 
+    case "unlockTimeline":
+      return {
+        ...state,
+        unlockedTimeline: withUnique(state.unlockedTimeline, effect.entryId),
+      };
+
     case "revealStatement":
       return {
         ...state,

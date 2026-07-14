@@ -3,7 +3,10 @@ import { useGame } from "../../store/GameContext";
 import { evidenceById } from "../../store/selectors";
 import type { EvidenceReviewScene as EvidenceReviewSceneData } from "../../types/case";
 
-/** Inspect items and add them to the board. Opening an item discovers it. */
+/**
+ * Inspect exhibits and put them in your hands. Opening an item discovers it — an exhibit
+ * you never opened is one you cannot present against a witness later.
+ */
 export function EvidenceReviewScene({ scene }: { scene: EvidenceReviewSceneData }) {
   const { state, caseFile, dispatch } = useGame();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -14,38 +17,66 @@ export function EvidenceReviewScene({ scene }: { scene: EvidenceReviewSceneData 
   };
 
   const opened = openId ? evidenceById(caseFile, openId) : undefined;
+  const unread = scene.evidenceIds.filter((id) => !state.discoveredEvidence.includes(id));
+  const blocked = scene.requireAll === true && unread.length > 0;
 
   return (
     <section className="scene scene--evidence">
-      <h2>Evidence Review</h2>
-      <p className="dialogue">{scene.prompt}</p>
+      <header className="scene-head">
+        <h2>{scene.title}</h2>
+        <p className="scene-phase">Exhibit Review</p>
+      </header>
 
-      <ul className="evidence-list">
+      <p className="prompt">{scene.prompt}</p>
+
+      <div className="exhibit-grid">
         {scene.evidenceIds.map((id) => {
           const item = evidenceById(caseFile, id);
           if (!item) return null;
-          const discovered = state.discoveredEvidence.includes(id);
+          const read = state.discoveredEvidence.includes(id);
+
           return (
-            <li key={id}>
-              <button type="button" onClick={() => open(id)} aria-label={`Inspect ${item.name}`}>
-                {item.name} {discovered && <span aria-hidden="true">✓</span>}
-              </button>
-              <span className="summary">{item.summary}</span>
-            </li>
+            <button
+              key={id}
+              type="button"
+              className={`exhibit ${openId === id ? "exhibit--active" : ""} ${read ? "" : "exhibit--new"}`}
+              onClick={() => open(id)}
+            >
+              <span className="exhibit-mark" aria-hidden="true">
+                {read ? "✓" : "•"}
+              </span>
+              <span className="exhibit-name">{item.name}</span>
+              <span className="exhibit-summary">{item.summary}</span>
+            </button>
           );
         })}
-      </ul>
+      </div>
 
       {opened && (
-        <article className="evidence-detail">
+        <article className="readout">
           <h3>{opened.name}</h3>
           <p>{opened.detail}</p>
+          {opened.reliability !== undefined && (
+            <p className="readout-meta">Reliability of source: {opened.reliability}%</p>
+          )}
         </article>
       )}
 
-      <button type="button" onClick={() => dispatch({ type: "ADVANCE_SCENE" })}>
-        Proceed to cross-examination
-      </button>
+      <div className="actions actions--sticky">
+        <button
+          type="button"
+          className="btn btn--primary"
+          disabled={blocked}
+          onClick={() => dispatch({ type: "ADVANCE_SCENE" })}
+        >
+          Return to the jury box
+        </button>
+        {blocked && (
+          <span className="counter">
+            {unread.length} exhibit{unread.length === 1 ? "" : "s"} still unopened
+          </span>
+        )}
+      </div>
     </section>
   );
 }

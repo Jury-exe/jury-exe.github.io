@@ -1,139 +1,165 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { currentStatement, getTestimony, statementCount } from "../../engine/sceneMachine";
 import { useGame } from "../../store/GameContext";
 import { discoveredEvidence, witnessById } from "../../store/selectors";
 import type { CrossExaminationScene } from "../../types/case";
+import { Portrait } from "../Portrait";
 
 /**
- * THE CORE LOOP. Press a statement for more, or present evidence against it.
- * All outcomes come from the reducer — this component only dispatches.
+ * THE CORE LOOP. Walk the transcript. Press a line for more, or hold a document against it
+ * and see whether it holds. Every outcome comes from the reducer — this only dispatches.
  */
 export function CrossExamination({ scene }: { scene: CrossExaminationScene }) {
   const { state, caseFile, dispatch } = useGame();
   const [pressed, setPressed] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false);
+  const [miss, setMiss] = useState<string | null>(null);
 
   const testimony = getTestimony(caseFile, scene.testimonyId);
   const stmt = currentStatement(state, caseFile, scene.testimonyId);
   const witness = testimony ? witnessById(caseFile, testimony.witnessId) : undefined;
 
-  if (!testimony || !stmt) return <p className="error">Missing testimony "{scene.testimonyId}".</p>;
-
   const index = state.statementIndex[scene.testimonyId] ?? 0;
+
+  // A new line is a clean slate: last line's press response must not bleed into this one.
+  useEffect(() => {
+    setPressed(false);
+    setMiss(null);
+    setBoardOpen(false);
+  }, [index, scene.testimonyId]);
+
+  if (!testimony || !stmt) {
+    return <p className="error">Missing testimony "{scene.testimonyId}".</p>;
+  }
+
   const total = statementCount(caseFile, scene.testimonyId);
   const isLast = index >= total - 1;
-
-  const goNext = () => {
-    setPressed(false);
-    dispatch({ type: "NEXT_STATEMENT", testimonyId: scene.testimonyId });
-  };
-
-  const press = () => {
-    setPressed(true);
-    dispatch({ type: "PRESS_STATEMENT", testimonyId: scene.testimonyId });
-  };
+  const board = discoveredEvidence(state, caseFile);
+  const found = state.contradictionsFound.includes(stmt.id);
+  const flagged = state.biasFlags[stmt.id] === true;
 
   const present = (evidenceId: string) => {
+    const hit = stmt.contradictedByEvidenceIds.includes(evidenceId);
     setBoardOpen(false);
+    setMiss(hit ? null : "That document does not touch this line. The room notices.");
     dispatch({ type: "PRESENT_EVIDENCE", testimonyId: scene.testimonyId, evidenceId });
   };
 
-  const board = discoveredEvidence(state, caseFile);
-  const alreadyFound = state.contradictionsFound.includes(stmt.id);
-
   return (
     <section className="scene scene--cross">
-      <h2>Cross-Examination{witness && `: ${witness.name}`}</h2>
+      <header className="scene-head">
+        <h2>{scene.title}</h2>
+        <p className="scene-phase">
+          Sworn testimony · line {index + 1} of {total}
+        </p>
+      </header>
 
-      <p className="statement">"{stmt.text}"</p>
-      {pressed && stmt.pressResponse && <p className="press-response">"{stmt.pressResponse}"</p>}
-      {alreadyFound && <p className="hit">Contradiction found.</p>}
+      <div className="witness-slab">
+        <Portrait id={testimony.witnessId} />
+        <div>
+          <p className="witness-name">{witness?.name}</p>
+          <p className="witness-role">{witness?.role}</p>
+        </div>
+      </div>
+
+      <blockquote className={`statement ${found ? "statement--broken" : ""}`}>
+        <p>"{stmt.text}"</p>
+        {pressed && stmt.pressResponse && (
+          <p className="press">
+            <span className="press-tag">PRESSED</span>"{stmt.pressResponse}"
+          </p>
+        )}
+      </blockquote>
+
+      {found && <p className="verdict-line verdict-line--hit">Contradiction on the record.</p>}
+      {miss && !found && <p className="verdict-line verdict-line--miss">{miss}</p>}
 
       <div className="actions">
-        <button type="button" onClick={press} disabled={!stmt.pressResponse || pressed}>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setPressed(true);
+            dispatch({ type: "PRESS_STATEMENT", testimonyId: scene.testimonyId });
+          }}
+          disabled={!stmt.pressResponse || pressed}
+        >
           Press
         </button>
-        <button type="button" onClick={() => setBoardOpen((o) => !o)} disabled={board.length === 0}>
-          Present Evidence
+
+        <button
+          type="button"
+          className="btn btn--primary"
+          onClick={() => setBoardOpen((o) => !o)}
+          disabled={board.length === 0 || found}
+        >
+          {found ? "Contradicted" : "Present evidence"}
         </button>
+
         {scene.allowBiasFlag && (
           <button
             type="button"
+            className="btn btn--flag"
+            aria-pressed={flagged}
             onClick={() =>
-              dispatch({
-                type: "FLAG_BIAS",
-                statementId: stmt.id,
-                flagged: !state.biasFlags[stmt.id],
-              })
+              dispatch({ type: "FLAG_BIAS", statementId: stmt.id, flagged: !flagged })
             }
           >
-            {state.biasFlags[stmt.id] ? "Un-flag bias" : "Flag bias"}
+            {flagged ? "Bias flagged" : "Flag bias"}
           </button>
         )}
       </div>
 
       {boardOpen && (
-        <ul className="evidence-board">
-          {board.map((item) => (
-            <li key={item.id}>
-              <button type="button" onClick={() => present(item.id)}>
-                {item.name}
+        <div className="board">
+          <p className="board-head">Which document contradicts this line?</p>
+          <div className="exhibit-grid">
+            {board.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="exhibit"
+                onClick={() => present(item.id)}
+              >
+                <span className="exhibit-name">{item.name}</span>
+                <span className="exhibit-summary">{item.summary}</span>
               </button>
-              <span className="summary">{item.summary}</span>
-            </li>
-          ))}
-        </ul>
+            ))}
+          </div>
+        </div>
       )}
 
-      {scene.allowCredibilityRating && witness && (
-        <label className="credibility">
-          Credibility of {witness.name}: {state.credibilityRatings[witness.id] ?? 50}
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={state.credibilityRatings[witness.id] ?? 50}
-            onChange={(e) =>
-              dispatch({
-                type: "RATE_CREDIBILITY",
-                witnessId: witness.id,
-                rating: Number(e.target.value),
-              })
-            }
-          />
-        </label>
-      )}
-
-      <nav className="statement-nav">
+      <nav className="actions actions--sticky">
         <button
           type="button"
+          className="btn btn--ghost"
           onClick={() => dispatch({ type: "PREV_STATEMENT", testimonyId: scene.testimonyId })}
           disabled={index === 0}
         >
-          Previous
+          Back
         </button>
-        <span>
-          Statement {index + 1} / {total}
-        </span>
+
         {isLast ? (
-          <button type="button" onClick={() => dispatch({ type: "ADVANCE_SCENE" })}>
-            End cross-examination
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={() => dispatch({ type: "ADVANCE_SCENE" })}
+          >
+            Finish with this witness
           </button>
         ) : (
-          <button type="button" onClick={goNext}>
-            Next
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={() => dispatch({ type: "NEXT_STATEMENT", testimonyId: scene.testimonyId })}
+          >
+            Next line
           </button>
         )}
+        <span className="counter">
+          {state.contradictionsFound.length} contradictions on the record
+        </span>
       </nav>
-
-      <aside className="meters">
-        {caseFile.suspects.map((s) => (
-          <p key={s.id}>
-            {s.name} confidence: {state.confidence[s.id] ?? 50}
-          </p>
-        ))}
-        <p>Wrong presents: {state.metrics.wrongPresents}</p>
-      </aside>
     </section>
   );
 }

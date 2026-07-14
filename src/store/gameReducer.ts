@@ -13,6 +13,7 @@ export function initialState(caseFile: CaseFile): GameState {
     caseId: caseFile.id,
     currentSceneId: caseFile.startSceneId,
     discoveredEvidence: [],
+    unlockedTimeline: [],
     notes: [],
     credibilityRatings: {},
     contradictionsFound: [],
@@ -23,6 +24,8 @@ export function initialState(caseFile: CaseFile): GameState {
     revealedStatements: [],
     verdicts: {},
     statementIndex: {},
+    choices: {},
+    questionsAsked: [],
   };
 }
 
@@ -37,8 +40,15 @@ export function gameReducer(state: GameState, action: Action, caseFile: CaseFile
     case "ADVANCE_SCENE": {
       const target = action.sceneId ?? getScene(caseFile, state.currentSceneId)?.next;
       if (!target) return state; // terminal scene — nothing to advance to
-      return { ...state, currentSceneId: target };
+      const scene = getScene(caseFile, target);
+      const entered = { ...state, currentSceneId: target };
+      // A scene's onEnter fires once, on arrival. Effects that jump elsewhere would
+      // fight the transition, so scenes never author goToScene in onEnter.
+      return scene?.type === "courtroom" ? applyEffects(entered, scene.onEnter) : entered;
     }
+
+    case "APPLY_EFFECTS":
+      return applyEffects(state, action.effects);
 
     // The core loop: right evidence on the right statement is the whole game.
     case "PRESENT_EVIDENCE": {
@@ -46,13 +56,12 @@ export function gameReducer(state: GameState, action: Action, caseFile: CaseFile
       if (!stmt) return state;
 
       if (stmt.contradictedByEvidenceIds.includes(action.evidenceId)) {
+        // A line can only be broken once. Without this, presenting the same document
+        // twice would pay out its confidence effects twice.
+        if (state.contradictionsFound.includes(stmt.id)) return state;
+
         const next = applyEffects(state, stmt.onContradiction);
-        return {
-          ...next,
-          contradictionsFound: next.contradictionsFound.includes(stmt.id)
-            ? next.contradictionsFound
-            : [...next.contradictionsFound, stmt.id],
-        };
+        return { ...next, contradictionsFound: [...next.contradictionsFound, stmt.id] };
       }
 
       const penalised = applyEffects(state, stmt.onWrongPresent ?? []);
@@ -119,6 +128,28 @@ export function gameReducer(state: GameState, action: Action, caseFile: CaseFile
           { id: `note_${state.notes.length + 1}`, text: action.text, auto: false },
         ],
       };
+
+    // A position taken in the jury room. Recorded, not scored — the other jurors read
+    // these back during deliberation, so a choice made early still costs something.
+    case "CHOOSE_OPTION": {
+      // You commit once. A second answer to the same question must not pay out again.
+      if (state.choices[action.sceneId] !== undefined) return state;
+
+      const next = applyEffects(state, action.effects ?? []);
+      return {
+        ...next,
+        choices: { ...next.choices, [action.sceneId]: action.optionId },
+      };
+    }
+
+    case "ASK_QUESTION": {
+      if (state.questionsAsked.includes(action.optionId)) return state;
+      const next = applyEffects(state, action.effects ?? []);
+      return { ...next, questionsAsked: [...next.questionsAsked, action.optionId] };
+    }
+
+    case "CAST_BALLOT":
+      return { ...state, initialVote: action.vote };
 
     case "SUBMIT_VERDICT":
       return {

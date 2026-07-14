@@ -5,13 +5,41 @@ export interface CaseFile {
   id: string;
   title: string;
   synopsis: string;
+  charge: string;
+  cast: Character[];
+  jurors: Juror[];
   suspects: Suspect[];
   witnesses: Witness[];
   evidence: EvidenceItem[];
+  timeline: TimelineEntry[];
   testimonies: Testimony[];
   scenes: Scene[];
   startSceneId: string;
   truth: CaseTruth;
+}
+
+/**
+ * Anyone who can speak a line. Witnesses and suspects are cast members too and share
+ * their ids with the roster, so a DialogueLine only ever needs one lookup.
+ */
+export interface Character {
+  id: string;
+  name: string;
+  role: string;
+  /** Drives the placeholder portrait colour and the courtroom seating label. */
+  side: "bench" | "prosecution" | "defense" | "witness" | "jury" | "court";
+  portrait?: string;
+}
+
+export interface Juror {
+  id: string;
+  name: string;
+  seat: number;
+  leaning: string;
+  /** Doubt (0-100) this juror needs before voting not guilty. The player is not one. */
+  acquitThreshold: number;
+  acquitLine: string;
+  convictLine: string;
 }
 
 export interface Suspect {
@@ -51,6 +79,15 @@ export interface EvidenceItem {
   reliability?: number;
 }
 
+/** The juror's timeline tool. Entries are authored; the player unlocks them by playing. */
+export interface TimelineEntry {
+  id: string;
+  time: string;
+  text: string;
+  /** Which account an entry comes from — the timeline is not neutral ground. */
+  source: "prosecution" | "defense" | "record" | "disputed";
+}
+
 export interface Testimony {
   id: string;
   witnessId: string;
@@ -65,12 +102,18 @@ export interface Statement {
   onContradiction: Effect[];
   onWrongPresent?: Effect[];
   biasFlagCorrect?: boolean;
+  /**
+   * Misleading exhibits this contradiction defuses. Exhibits unlock the moment they are
+   * shown in court, so merely holding one proves nothing — seeing through it is the score.
+   */
+  debunks?: string[];
 }
 
 /** The only verbs that change state. Content emits these; the reducer applies them. */
 export type Effect =
   | { kind: "adjustConfidence"; target: string; delta: number }
   | { kind: "unlockEvidence"; evidenceId: string }
+  | { kind: "unlockTimeline"; entryId: string }
   | { kind: "revealStatement"; statementId: string }
   | { kind: "addNote"; text: string }
   | { kind: "setFlag"; flag: string; value: boolean }
@@ -80,27 +123,47 @@ export type Scene =
   | CourtroomScene
   | EvidenceReviewScene
   | CrossExaminationScene
+  | ChoiceScene
+  | JuryQuestionScene
+  | WitnessAssessmentScene
+  | BalanceScene
+  | VoteScene
   | DeliberationScene
   | VerdictScene
+  | RevealScene
   | DashboardScene;
 
 export type SceneType = Scene["type"];
 
 interface SceneBase {
   id: string;
+  /** Shown in the caption bar. Keep it short — it is the player's sense of place. */
+  title: string;
   next?: string;
+}
+
+export interface DialogueLine {
+  /** A cast id, or omitted for stage direction / narration. */
+  speakerId?: string;
+  text: string;
+  /** Renders as stage direction rather than speech. */
+  action?: boolean;
 }
 
 export interface CourtroomScene extends SceneBase {
   type: "courtroom";
-  speakerId?: string;
-  lines: string[];
+  /** Banner above the transcript, e.g. "Direct Examination". */
+  phase?: string;
+  lines: DialogueLine[];
+  onEnter?: Effect[];
 }
 
 export interface EvidenceReviewScene extends SceneBase {
   type: "evidence_review";
   prompt: string;
   evidenceIds: string[];
+  /** Every item must be opened before the scene will let the player leave. */
+  requireAll?: boolean;
 }
 
 export interface CrossExaminationScene extends SceneBase {
@@ -108,6 +171,63 @@ export interface CrossExaminationScene extends SceneBase {
   testimonyId: string;
   allowBiasFlag: boolean;
   allowCredibilityRating: boolean;
+}
+
+export interface ChoiceOption {
+  id: string;
+  label: string;
+  /** Feedback shown after the player commits, before the scene advances. */
+  detail?: string;
+  effects?: Effect[];
+}
+
+/** Bias poll, jury-room focus, evidence interpretation, deliberation positions. */
+export interface ChoiceScene extends SceneBase {
+  type: "choice";
+  prompt: string;
+  /** Juror chatter shown above the prompt. */
+  lines?: DialogueLine[];
+  options: ChoiceOption[];
+  /** Set only when the question has a legally correct answer worth teaching. */
+  correctOptionId?: string;
+  explanation?: string;
+}
+
+export interface JuryQuestionOption {
+  id: string;
+  /** The question as the player submits it to the judge. */
+  question: string;
+  exchange: DialogueLine[];
+  effects?: Effect[];
+}
+
+export interface JuryQuestionScene extends SceneBase {
+  type: "jury_question";
+  witnessId: string;
+  /** How many the judge will allow. The rest stay unasked — that is the cost. */
+  allowed: number;
+  options: JuryQuestionOption[];
+}
+
+export interface WitnessAssessmentScene extends SceneBase {
+  type: "witness_assessment";
+  witnessId: string;
+}
+
+/** The guilt / doubt ledger the player sorts after Detective Cole. */
+export interface BalanceScene extends SceneBase {
+  type: "balance";
+  prompt: string;
+  rows: { id: string; guilt: string; doubt: string }[];
+}
+
+export interface VoteScene extends SceneBase {
+  type: "vote";
+  prompt: string;
+  suspectId: string;
+  allowUndecided: boolean;
+  /** The other jurors' scripted votes, revealed once the player commits. */
+  jurorVotes: { jurorId: string; vote: "guilty" | "not_guilty" | "undecided" }[];
 }
 
 export interface DeliberationScene extends SceneBase {
@@ -119,6 +239,7 @@ export interface DeliberationScene extends SceneBase {
 
 export interface VerdictScene extends SceneBase {
   type: "verdict";
+  prompt: string;
   options: VerdictOption[];
 }
 
@@ -129,11 +250,18 @@ export interface VerdictOption {
   verdict: "guilty" | "not_guilty";
 }
 
+/** The answer key, finally shown. Reached only after the verdict is locked in. */
+export interface RevealScene extends SceneBase {
+  type: "reveal";
+  paragraphs: string[];
+  mistakes: string[];
+}
+
 export interface DashboardScene extends SceneBase {
   type: "dashboard";
 }
 
-/** The answer key. Never rendered directly, never sent to the AI worker. */
+/** The answer key. Never rendered before the reveal, never sent to the AI worker. */
 export interface CaseTruth {
   correctVerdict: { suspectId: string; verdict: "guilty" | "not_guilty" }[];
   requiredContradictions: string[];

@@ -1,54 +1,110 @@
+import { juryOutcome } from "../../engine/jurors";
 import { buildFinalReport } from "../../engine/scoring";
 import { useGame } from "../../store/GameContext";
 import { evidenceById } from "../../store/selectors";
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
-/** The final report: the player's run measured against the case's answer key. */
+/** The player's run, measured against the answer key. Derived, never stored. */
 export function Dashboard() {
   const { state, caseFile, dispatch } = useGame();
+
   const report = buildFinalReport(state, caseFile);
+  const outcome = juryOutcome(state, caseFile);
   const name = (id: string) => evidenceById(caseFile, id)?.name ?? id;
+  const knewTheBurden = state.flags["knows_the_burden"] === true;
 
   return (
     <section className="scene scene--dashboard">
-      <h2>Juror Report</h2>
-      <p className="summary">{report.summary}</p>
+      <header className="scene-head">
+        <h2>Juror Report</h2>
+        <p className="scene-phase">Juror 6 · Commonwealth v. Brooks</p>
+      </header>
 
-      <dl>
-        <dt>Verdict</dt>
-        <dd>{report.verdictCorrect ? "Supported by the evidence" : "Not supported"}</dd>
+      <div className={`readout ${report.verdictCorrect ? "readout--right" : "readout--wrong"}`}>
+        <h3>
+          {report.verdictCorrect
+            ? "You applied the standard."
+            : "You did not apply the standard."}
+        </h3>
+        <p>{report.summary}</p>
+        {!knewTheBurden && (
+          <p className="readout-teach">
+            The law: if a reasonable alternative explanation remains standing, the prosecution has
+            not carried its burden — even if you privately believe the defendant probably did it.
+          </p>
+        )}
+      </div>
 
-        <dt>Contradictions found</dt>
+      <div className="stats">
+        <div className="stat">
+          <p className="stat-value">
+            {report.contradictionsFound}
+            <span>/{report.contradictionsTotal}</span>
+          </p>
+          <p className="stat-label">Contradictions caught</p>
+        </div>
+        <div className="stat">
+          <p className="stat-value">{report.doubt}</p>
+          <p className="stat-label">Reasonable doubt built</p>
+        </div>
+        <div className="stat">
+          <p className="stat-value">{report.questionsAsked}</p>
+          <p className="stat-label">Questions to the bench</p>
+        </div>
+        <div className="stat">
+          <p className="stat-value">{pct(report.biasAccuracy)}</p>
+          <p className="stat-label">Bias read correctly</p>
+        </div>
+        <div className="stat">
+          <p className="stat-value">{pct(report.credibilityAccuracy)}</p>
+          <p className="stat-label">Credibility read correctly</p>
+        </div>
+        <div className="stat">
+          <p className="stat-value">{report.wrongPresents}</p>
+          <p className="stat-label">Wrong exhibits presented</p>
+        </div>
+      </div>
+
+      <dl className="report">
+        <dt>The jury's verdict</dt>
         <dd>
-          {report.contradictionsFound} / {report.contradictionsTotal}
+          {outcome.result === "hung"
+            ? "Hung — mistrial"
+            : outcome.result === "guilty"
+              ? "Guilty"
+              : "Not guilty"}
         </dd>
 
-        <dt>Bias accuracy</dt>
-        <dd>{pct(report.biasAccuracy)}</dd>
+        <dt>Your first ballot</dt>
+        <dd>
+          {state.initialVote === "guilty"
+            ? "Guilty"
+            : state.initialVote === "not_guilty"
+              ? "Not guilty"
+              : "Undecided"}
+        </dd>
 
-        <dt>Credibility accuracy</dt>
-        <dd>{pct(report.credibilityAccuracy)}</dd>
-
-        <dt>Wrong presents</dt>
-        <dd>{report.wrongPresents}</dd>
-
-        <dt>Misleading evidence you trusted</dt>
+        <dt>Misleading exhibits you never saw through</dt>
         <dd>
           {report.trustedMisleadingEvidence.length === 0
-            ? "None"
+            ? "None — you tested every exhibit that was built to fool you."
             : report.trustedMisleadingEvidence.map(name).join(", ")}
         </dd>
 
-        <dt>Reliable evidence you missed</dt>
+        <dt>Reliable evidence you never opened</dt>
         <dd>
-          {report.missedEvidence.length === 0 ? "None" : report.missedEvidence.map(name).join(", ")}
+          {report.missedEvidence.length === 0
+            ? "None."
+            : report.missedEvidence.map(name).join(", ")}
         </dd>
       </dl>
 
-      <button type="button" onClick={() => dispatch({ type: "RESET" })}>
-        Try the case again
-      </button>
+      <div className="actions actions--sticky">
+        <button type="button" className="btn btn--primary" onClick={() => dispatch({ type: "RESET" })}>
+          Try the case again
+        </button>
+      </div>
     </section>
   );
 }

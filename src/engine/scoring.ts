@@ -1,5 +1,6 @@
 import type { CaseFile } from "../types/case";
 import type { FinalReport, GameState } from "../types/state";
+import { doubtLevel } from "./jurors";
 
 /** Fraction of `items` satisfying `pred`. An empty set scores 1 — nothing to get wrong. */
 function ratio<T>(items: T[], pred: (item: T) => boolean): number {
@@ -42,8 +43,17 @@ export function buildFinalReport(state: GameState, caseFile: CaseFile): FinalRep
     (w) => Math.abs(state.credibilityRatings[w.id] - w.baselineCredibility) <= 20,
   );
 
-  const trustedMisleadingEvidence = truth.misleadingEvidenceIds.filter((id) =>
-    state.discoveredEvidence.includes(id),
+  // Exhibits unlock as they are shown in court, so holding one is not trusting it.
+  // A misleading exhibit counts against the player only if no contradiction they found
+  // defuses it — the prosecution's broken watch still keeping its authority.
+  const debunked = new Set(
+    caseFile.testimonies
+      .flatMap((t) => t.statements)
+      .filter((s) => state.contradictionsFound.includes(s.id))
+      .flatMap((s) => s.debunks ?? []),
+  );
+  const trustedMisleadingEvidence = truth.misleadingEvidenceIds.filter(
+    (id) => state.discoveredEvidence.includes(id) && !debunked.has(id),
   );
   const missedEvidence = truth.reliableEvidenceIds.filter(
     (id) => !state.discoveredEvidence.includes(id),
@@ -58,6 +68,8 @@ export function buildFinalReport(state: GameState, caseFile: CaseFile): FinalRep
     trustedMisleadingEvidence,
     missedEvidence,
     wrongPresents: state.metrics.wrongPresents,
+    questionsAsked: state.questionsAsked.length,
+    doubt: doubtLevel(state, caseFile),
   };
 
   return { ...report, summary: summarise(report) };
