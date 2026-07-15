@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useGame } from "../store/GameContext";
 import { discoveredEvidence, unlockedTimeline } from "../store/selectors";
 import type { EvidenceItem } from "../types/case";
+import { ExhibitArt } from "./art/ExhibitArt";
 import { EvidenceTypeIcon, TabIcon } from "./Icon";
 
 type Tab = "evidence" | "notes" | "timeline";
@@ -72,7 +73,14 @@ export function Dock({ open, onClose }: { open: boolean; onClose: () => void }) 
                     </span>
                     <span className="card-name">{item.name}</span>
                     <span className="card-summary">{item.summary}</span>
-                    {openId === item.id && <span className="card-detail">{item.detail}</span>}
+                    {openId === item.id && (
+                      <>
+                        <span className="card-art" aria-hidden="true">
+                          <ExhibitArt item={item} />
+                        </span>
+                        <span className="card-detail">{item.detail}</span>
+                      </>
+                    )}
                   </button>
                 </li>
               ))}

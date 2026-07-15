@@ -1,0 +1,51 @@
+import type { CaseFile } from "../types/case";
+import { CourtroomHero } from "./art/CourtroomHero";
+
+/**
+ * The title screen. The courtroom illustration carries the mood (composed uncertainty, §1.2);
+ * the wordmark sits in the illustration's reserved upper negative space (§2.6). Menu buttons
+ * use the same three-tier vocabulary as the in-game UI (§8.5, §8.6) — a filled primary for the
+ * one action that matters, outlined and text tiers for the rest — never a bespoke "menu skin".
+ */
+export function TitleScreen({
+  caseFile,
+  onBegin,
+  onHowTo,
+  onCredits,
+}: {
+  caseFile: CaseFile;
+  onBegin: () => void;
+  onHowTo: () => void;
+  onCredits: () => void;
+}) {
+  return (
+    <main className="title fade-in">
+      <div className="title-stage">
+        <div className="wordmark">
+          <p className="wordmark-kicker">The People rest. You do not.</p>
+          <h1>JURY.EXE</h1>
+          <p className="wordmark-sub">Commonwealth v. Brooks</p>
+        </div>
+
+        <CourtroomHero className="title-art" />
+      </div>
+
+      <nav className="menu" aria-label="Main menu">
+        <button type="button" className="btn btn--primary menu-btn" onClick={onBegin}>
+          Take your seat
+        </button>
+        <button type="button" className="btn menu-btn" onClick={onHowTo}>
+          How the trial works
+        </button>
+        <button type="button" className="btn btn--ghost menu-btn" onClick={onCredits}>
+          Credits
+        </button>
+      </nav>
+
+      <p className="title-foot">
+        You are Juror 6. No one in this room saw the crime — the charge is{" "}
+        {caseFile.charge.toLowerCase()}, and the only question is whether the state proved it.
+      </p>
+    </main>
+  );
+}

@@ -3,6 +3,7 @@ import { currentStatement, getTestimony, statementCount } from "../../engine/sce
 import { useGame } from "../../store/GameContext";
 import { discoveredEvidence, witnessById } from "../../store/selectors";
 import type { CrossExaminationScene } from "../../types/case";
+import { ExhibitArt } from "../art/ExhibitArt";
 import { Portrait } from "../Portrait";
 
 /**
@@ -118,9 +119,12 @@ export function CrossExamination({ scene }: { scene: CrossExaminationScene }) {
               <button
                 key={item.id}
                 type="button"
-                className="exhibit"
+                className="exhibit exhibit--illustrated"
                 onClick={() => present(item.id)}
               >
+                <span className="exhibit-thumb" aria-hidden="true">
+                  <ExhibitArt item={item} />
+                </span>
                 <span className="exhibit-name">{item.name}</span>
                 <span className="exhibit-summary">{item.summary}</span>
               </button>

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { doubtLevel } from "../engine/jurors";
 import { currentScene } from "../engine/sceneMachine";
 import { useGame } from "../store/GameContext";
+import { useShellNav } from "./App";
+import { SceneBackdrop, backdropFor } from "./art/SceneBackdrop";
 import { Dock } from "./Dock";
 import { GavelIcon } from "./Icon";
 import { SceneRouter } from "./SceneRouter";
@@ -12,6 +14,7 @@ import { SceneRouter } from "./SceneRouter";
  */
 export function Shell() {
   const { state, caseFile } = useGame();
+  const { returnToMenu } = useShellNav();
   const [dockOpen, setDockOpen] = useState(false);
 
   const scene = currentScene(state, caseFile);
@@ -57,6 +60,10 @@ export function Shell() {
         >
           Tools
         </button>
+
+        <button type="button" className="btn btn--ghost bar-menu" onClick={returnToMenu}>
+          Menu
+        </button>
       </header>
 
       <div className="progress" aria-hidden="true">
@@ -64,7 +71,12 @@ export function Shell() {
       </div>
 
       <main className="stage">
-        <SceneRouter />
+        <SceneBackdrop kind={backdropFor(scene?.type ?? "")} />
+        <div className="stage-scroll">
+          <SceneRouter />
+        </div>
+        {/* Cross-fade through a held frame of Paper Warm on every scene change (§9.12). */}
+        <div className="scene-veil" key={scene?.id} aria-hidden="true" />
       </main>
 
       <Dock open={dockOpen} onClose={() => setDockOpen(false)} />

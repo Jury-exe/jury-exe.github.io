@@ -2,12 +2,21 @@ import { juryOutcome } from "../../engine/jurors";
 import { buildFinalReport } from "../../engine/scoring";
 import { useGame } from "../../store/GameContext";
 import { evidenceById } from "../../store/selectors";
+import { useShellNav } from "../App";
+import { VerdictSeal } from "../art/VerdictSeal";
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
+
+const VERDICT_WORD: Record<string, string> = {
+  guilty: "Guilty",
+  not_guilty: "Not Guilty",
+  hung: "Mistrial",
+};
 
 /** The player's run, measured against the answer key. Derived, never stored. */
 export function Dashboard() {
   const { state, caseFile, dispatch } = useGame();
+  const { returnToMenu } = useShellNav();
 
   const report = buildFinalReport(state, caseFile);
   const outcome = juryOutcome(state, caseFile);
@@ -16,7 +25,10 @@ export function Dashboard() {
 
   return (
     <section className="scene scene--dashboard">
-      <header className="scene-head">
+      <header className="debrief-crest">
+        <VerdictSeal className="debrief-seal" />
+        <p className="debrief-verdict-label">The jury returned</p>
+        <p className="debrief-verdict">{VERDICT_WORD[outcome.result] ?? "—"}</p>
         <h2>Juror Report</h2>
         <p className="scene-phase">Juror 6 · Commonwealth v. Brooks</p>
       </header>
@@ -103,6 +115,9 @@ export function Dashboard() {
       <div className="actions actions--sticky">
         <button type="button" className="btn btn--primary" onClick={() => dispatch({ type: "RESET" })}>
           Try the case again
+        </button>
+        <button type="button" className="btn" onClick={returnToMenu}>
+          Return to the menu
         </button>
       </div>
     </section>

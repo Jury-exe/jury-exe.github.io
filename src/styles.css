@@ -238,9 +238,51 @@ button {
 
 .stage {
   min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+/* The scene scrolls on this inner layer so the environment backdrop behind it can stay put. */
+.stage-scroll {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 32px 24px 0;
+}
+
+/* Faint room behind the scene (§4.2 lowest-clutter): held still, kept well under the text. */
+.stage-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.12;
+  pointer-events: none;
+}
+.stage-bg svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Scene transition: a held frame of Paper Warm that fades out as the new scene mounts (§9.12).
+   Keyed on scene id in Shell, so it replays on every change. */
+.scene-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: var(--paper);
+  pointer-events: none;
+  animation: veil-out 300ms var(--ease) forwards;
+}
+@keyframes veil-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
 }
 
 /* ---------------------------------------------------------------- scenes */
@@ -404,10 +446,12 @@ button {
   overflow: hidden;
 }
 
-.portrait img {
+.portrait img,
+.portrait svg {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  display: block;
 }
 
 .portrait--sm {
@@ -1476,10 +1520,564 @@ button {
   }
 }
 
+/* ---------------------------------------------------------------- title & system screens
+
+   The menu, briefing, and credits are system-level chrome (§8.6): the same card and button
+   vocabulary as the game, one paper value darker to mark "this is the interface talking, not
+   the trial". Motion here is the sanctioned panel timing only — 300ms ease-out, no bounce
+   (§8.9). */
+
+@keyframes jxe-fade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.fade-in {
+  animation: jxe-fade var(--t-panel) var(--ease) both;
+}
+
+.title,
+.sheet-screen {
+  height: 100dvh;
+  overflow-y: auto;
+  display: grid;
+  place-items: center;
+  padding: 40px 24px;
+  background:
+    radial-gradient(1100px 560px at 72% -14%, #faf6ec 0%, transparent 70%),
+    var(--paper);
+}
+
+.title {
+  grid-auto-rows: min-content;
+  gap: 8px;
+  text-align: center;
+}
+
+.title-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(640px, 100%);
+}
+
+/* The wordmark sits above the illustration's reserved negative space (§2.6). Display level,
+   bold, manual-kern-permitted headline tracking (§7.11). */
+.wordmark {
+  margin-bottom: 8px;
+}
+
+.wordmark-kicker {
+  margin: 0 0 10px;
+  font-family: var(--doc);
+  font-size: 0.78rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-mid);
+}
+
+.wordmark h1 {
+  margin: 0;
+  font-size: clamp(2.75rem, 8vw, 4.25rem);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1.05;
+  color: var(--ink);
+}
+
+.wordmark-sub {
+  margin: 8px 0 0;
+  font-family: var(--doc);
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  color: var(--court-blue);
+}
+
+.title-art {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(360px, 100%);
+  margin: 8px 0 0;
+}
+
+.menu-btn {
+  width: 100%;
+  justify-content: center;
+  min-height: 52px;
+  font-size: 1.05rem;
+}
+.menu-btn.btn--ghost {
+  min-height: 44px;
+}
+
+.title-foot {
+  max-width: 48ch;
+  margin: 16px auto 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: var(--ink-mid);
+}
+
+/* Sheet screens — credits, briefing. A single system-level card on the darker paper value. */
+.sheet {
+  width: min(520px, 100%);
+  background: var(--paper-shadow);
+  border: 2px solid var(--ink);
+  border-radius: var(--r-card);
+  padding: 32px;
+}
+
+.sheet--wide {
+  width: min(680px, 100%);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.sheet-head h2 {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.sheet-crest {
+  width: 64px;
+  height: 64px;
+  flex: none;
+}
+
+.sheet-phase {
+  margin: 4px 0 0;
+  font-family: var(--doc);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  color: var(--ink-mid);
+}
+
+/* Quoted-record register (§7.14): document face, thin Ink Mid left rule. */
+.sheet-note {
+  margin: 24px 0 8px;
+  padding-left: 16px;
+  border-left: 2px solid var(--ink-mid);
+  font-family: var(--doc);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--ink-mid);
+}
+
+.credit-list {
+  margin: 0;
+}
+
+.credit-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--disabled);
+}
+.credit-row:last-child {
+  border-bottom: none;
+}
+
+.credit-row dt {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.credit-row dd {
+  margin: 0;
+  text-align: right;
+  font-size: 0.92rem;
+  color: var(--ink-mid);
+}
+
+.howto-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.howto-step {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--disabled);
+}
+.howto-step:last-child {
+  border-bottom: none;
+}
+
+/* Icon plate — the 44px touch/target frame (§8.17), icon in Ink Umber from the neutral
+   family (§10.6). Rounded, matching non-evidence iconography. */
+.howto-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-card);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  color: var(--ink);
+}
+.howto-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.howto-step h3 {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.howto-step p {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--ink-mid);
+}
+
+/* The "Menu" affordance in the top bar — a text-tier control, low emphasis (§8.5). */
+.bar-menu {
+  flex: none;
+}
+
+/* ---------------------------------------------------------------- debrief crest
+
+   The end-screen debrief opens on the court's seal and the jury's word. Institutional neutrals
+   only — a verdict is not a morality state (§5.9); the player's own performance is judged
+   below, in the readout, where the Success/Warning semantic pair belongs (§5.7). */
+.debrief-crest {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+  margin-bottom: 28px;
+}
+
+.debrief-seal {
+  width: 92px;
+  height: 92px;
+  margin-bottom: 8px;
+}
+
+.debrief-verdict-label {
+  margin: 0;
+  font-family: var(--doc);
+  font-size: 0.74rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-mid);
+}
+
+.debrief-verdict {
+  margin: 0 0 4px;
+  font-size: clamp(1.8rem, 5vw, 2.4rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+.debrief-crest h2 {
+  margin: 8px 0 0;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------- illustrated exhibits
+
+   Each exhibit sits on a neutral "evidence viewer" plate (§6.9, §8.11): flat, shadow-minimal,
+   rounded viewer chrome holding the hard-cornered evidence object — the rounded-vs-hard contrast
+   is the shape grammar doing its job (§2.4). The plate stays a side-neutral gray regardless of
+   which side introduced the exhibit (§5.9); only the object inside carries material color. */
+
+.exhibit-thumb,
+.exhibit-art,
+.card-art {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  padding: 8px;
+  background: var(--paper-2);
+  border: 1px solid var(--disabled);
+  border-radius: var(--r-card);
+}
+
+.exhibit-thumb svg,
+.exhibit-art svg,
+.card-art svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.exhibit--illustrated {
+  align-content: start;
+}
+
+.exhibit-thumb {
+  margin-bottom: 8px;
+}
+
+/* A discovered exhibit reads at a glance; an unopened one holds its object back until you
+   inspect it — the plate is dimmed and desaturated until discovery. */
+.exhibit--new .exhibit-thumb {
+  opacity: 0.5;
+  filter: grayscale(0.4);
+}
+
+.card-art {
+  margin-top: 10px;
+}
+
+/* Opened exhibit: the full illustration beside its description, wrapping on narrow screens. */
+.exhibit-open {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.exhibit-open .exhibit-art {
+  flex: 0 0 200px;
+  max-width: 100%;
+}
+
+.exhibit-open-body {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.exhibit-open-body h3 {
+  margin-top: 0;
+}
+
+/* ---------------------------------------------------------------- opening cutscene
+
+   A held establishing shot (§9.12) with narrative titles fading in over it. Motion is slow fades
+   only — no camera move, no bounce (§9.14). */
+
+.cutscene {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  background: #2e3b4a;
+  display: grid;
+}
+
+.cutscene-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: jxe-fade 800ms var(--ease) both;
+}
+
+/* A soft darkening at the base so the titles stay legible over the skyline. */
+.cutscene-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 40%, rgba(43, 36, 30, 0.72));
+  pointer-events: none;
+}
+
+.cutscene-body {
+  position: relative;
+  align-self: end;
+  width: min(760px, 92vw);
+  margin: 0 auto;
+  padding: 0 24px 8vh;
+  text-align: center;
+}
+
+.cutscene-kicker {
+  margin: 0 0 20px;
+  font-family: var(--doc);
+  font-size: 0.8rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #e4dbc9;
+  animation: jxe-fade 1000ms var(--ease) both;
+}
+
+.cutscene-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 8.5rem;
+}
+
+.cutscene-line {
+  margin: 0;
+  font-size: clamp(1.05rem, 2.4vw, 1.4rem);
+  line-height: 1.4;
+  color: #f4eee2;
+  opacity: 0;
+  animation: cutscene-line 1200ms var(--ease) forwards;
+}
+@keyframes cutscene-line {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.cutscene-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+  margin-top: 32px;
+  opacity: 0;
+  animation: jxe-fade 800ms var(--ease) 6.4s forwards;
+}
+.cutscene-skip {
+  color: #e4dbc9;
+  text-decoration-color: #9c9488;
+}
+.cutscene-skip:hover:not(:disabled) {
+  color: #fff6e8;
+}
+
+/* WNDR skyline motion: the rooftop beacon pulses, windows flicker on, stars twinkle faintly. */
+.wndr-beacon {
+  animation: beacon 2.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes beacon {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.wndr-win {
+  opacity: 0;
+  animation: window-on 500ms var(--ease) forwards;
+}
+.wndr-win--on {
+  opacity: 0;
+}
+@keyframes window-on {
+  to {
+    opacity: 1;
+  }
+}
+
+.wndr-studio {
+  animation: studio-glow 4s ease-in-out infinite;
+}
+@keyframes studio-glow {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.wndr-star {
+  animation: twinkle 3s ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 0.8;
+  }
+}
+
+/* ---------------------------------------------------------------- living portraits
+
+   Idle life per the Animation Bible: a small fixed-amplitude breathing cycle (§9.2) and an
+   occasional blink (§9.5). Both are desynced per character via negative delays so a group shot
+   never moves in unison. Amplitude is a constant — motion never signals a witness's state (§9.1). */
+
+.av-body {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: av-breathe 5s ease-in-out infinite;
+  animation-delay: var(--breathe-delay, 0s);
+}
+@keyframes av-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.015);
+  }
+}
+
+.av-blink {
+  transform-box: fill-box;
+  transform-origin: center top;
+  transform: scaleY(0);
+  animation: av-blink 6s ease-in-out infinite;
+  animation-delay: var(--blink-delay, 0s);
+}
+@keyframes av-blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(0);
+  }
+  96% {
+    transform: scaleY(1);
+  }
+}
+
 /* Reduce-motion (§13.4): kill decorative motion, keep the UI legible and calm. */
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;
     transition: none !important;
+  }
+  /* Elements that fade in FROM zero must not stay invisible once their animation is removed. */
+  .cutscene-line,
+  .cutscene-actions,
+  .wndr-win,
+  .wndr-win--on {
+    opacity: 1 !important;
+  }
+  /* Eyelids stay collapsed (eyes open) rather than mid-blink. */
+  .av-blink {
+    transform: scaleY(0) !important;
   }
 }
