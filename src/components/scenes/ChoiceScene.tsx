@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useGame } from "../../store/GameContext";
 import { characterById } from "../../store/selectors";
 import type { ChoiceScene as ChoiceSceneData } from "../../types/case";
@@ -22,6 +22,22 @@ export function ChoiceScene({ scene }: { scene: ChoiceSceneData }) {
   const option = scene.options.find((o) => o.id === chosen);
   const graded = scene.correctOptionId !== undefined;
   const correct = graded && chosen === scene.correctOptionId;
+
+  // 1–9 pick an option, matching the number printed on each card. Once a choice is committed
+  // it stands, so the handler is inert afterwards — the same rule the buttons enforce.
+  useEffect(() => {
+    if (chosen !== null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+      const n = Number(e.key);
+      if (!Number.isInteger(n) || n < 1 || n > scene.options.length) return;
+      e.preventDefault();
+      const picked = scene.options[n - 1];
+      choose(picked.id, picked.effects);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   return (
     <section className="scene scene--choice">

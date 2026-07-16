@@ -8,3 +8,5 @@ worker/.wrangler
 .DS_Store
 *.local
 *.tsbuildinfo
+.claude/worktrees/
+.claude/settings.local.json

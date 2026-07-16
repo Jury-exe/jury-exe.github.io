@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { currentStatement, getTestimony, statementCount } from "../../engine/sceneMachine";
 import { useGame } from "../../store/GameContext";
 import { discoveredEvidence, witnessById } from "../../store/selectors";
@@ -55,22 +56,44 @@ export function CrossExamination({ scene }: { scene: CrossExaminationScene }) {
         </p>
       </header>
 
-      <div className="witness-slab">
-        <Portrait id={testimony.witnessId} />
+      {/* The witness is in the box and you are looking at them — not reading their file. */}
+      <div className="stand stand--witness stand--fixed">
+        <div className="stand-figure">
+          <Portrait id={testimony.witnessId} size="stage" />
+          <span className="stand-oath" aria-hidden="true">
+            SWORN
+          </span>
+        </div>
+
         <div>
-          <p className="witness-name">{witness?.name}</p>
-          <p className="witness-role">{witness?.role}</p>
+          <p className="say-plate">
+            <span className="say-name">{witness?.name}</span>
+            <span className="say-role">{witness?.role}</span>
+          </p>
+
+          <blockquote className={`statement ${found ? "statement--broken" : ""}`}>
+            <p>"{stmt.text}"</p>
+            {pressed && stmt.pressResponse && (
+              <p className="press">
+                <span className="press-tag">PRESSED</span>"{stmt.pressResponse}"
+              </p>
+            )}
+          </blockquote>
+
+          {/* Where you are in the sworn account, as ticks rather than a sentence — a juror
+              should see at a glance which lines they have already worked. */}
+          <ol className="ticks" aria-hidden="true">
+            {Array.from({ length: total }, (_, i) => (
+              <li
+                key={i}
+                className={`tick ${i === index ? "tick--here" : ""} ${
+                  i < index ? "tick--past" : ""
+                }`}
+              />
+            ))}
+          </ol>
         </div>
       </div>
-
-      <blockquote className={`statement ${found ? "statement--broken" : ""}`}>
-        <p>"{stmt.text}"</p>
-        {pressed && stmt.pressResponse && (
-          <p className="press">
-            <span className="press-tag">PRESSED</span>"{stmt.pressResponse}"
-          </p>
-        )}
-      </blockquote>
 
       {found && <p className="verdict-line verdict-line--hit">Contradiction on the record.</p>}
       {miss && !found && <p className="verdict-line verdict-line--miss">{miss}</p>}
@@ -111,27 +134,46 @@ export function CrossExamination({ scene }: { scene: CrossExaminationScene }) {
         )}
       </div>
 
-      {boardOpen && (
-        <div className="board">
-          <p className="board-head">Which document contradicts this line?</p>
-          <div className="exhibit-grid">
-            {board.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="exhibit exhibit--illustrated"
-                onClick={() => present(item.id)}
-              >
-                <span className="exhibit-thumb" aria-hidden="true">
-                  <ExhibitArt item={item} />
-                </span>
-                <span className="exhibit-name">{item.name}</span>
-                <span className="exhibit-summary">{item.summary}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* Presenting is the game's one accusatory act, so the documents come up over the
+          courtroom and the player picks one to hold against the line — rather than hunting
+          for it in a side panel while the witness waits.
+          Portalled to the body: the stage clips its own descendants (it is an overflow-hidden
+          scroll layer), and this has to cover the whole room — the notebook included. */}
+      {boardOpen &&
+        createPortal(
+          <div
+            className="board-scrim"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Choose a document to present"
+            onClick={() => setBoardOpen(false)}
+          >
+          <div className="board" onClick={(e) => e.stopPropagation()}>
+            <p className="board-head">Which document contradicts this line?</p>
+            <blockquote className="board-quote">"{stmt.text}"</blockquote>
+            <div className="exhibit-grid">
+              {board.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="exhibit exhibit--illustrated"
+                  onClick={() => present(item.id)}
+                >
+                  <span className="exhibit-thumb" aria-hidden="true">
+                    <ExhibitArt item={item} />
+                  </span>
+                  <span className="exhibit-name">{item.name}</span>
+                  <span className="exhibit-summary">{item.summary}</span>
+                </button>
+              ))}
+            </div>
+            <button type="button" className="btn btn--ghost" onClick={() => setBoardOpen(false)}>
+              Withdraw
+            </button>
+            </div>
+          </div>,
+          document.body,
+        )}
 
       <nav className="actions actions--sticky">
         <button
