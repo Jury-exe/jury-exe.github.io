@@ -187,11 +187,13 @@ button {
 
 /* Reasonable-doubt readout. Institutional Court Blue on a paper track — never a red-to-green
    scale (§5.9), which would pre-judge the case. The mark is the "beyond reasonable doubt" line. */
+/* Taller than a hairline: this is the number the entire trial exists to move, and the player
+   has to be able to feel it shift out of the corner of their eye. */
 .meter {
   position: relative;
-  height: 8px;
+  height: 14px;
   background: var(--paper-shadow);
-  border: 1px solid var(--ink-mid);
+  border: 2px solid var(--ink);
   border-radius: var(--r-sm);
   overflow: hidden;
 }
@@ -199,7 +201,25 @@ button {
 .meter-fill {
   height: 100%;
   background: var(--court-blue);
-  transition: width 420ms var(--ease);
+  transition: width 620ms var(--ease);
+  /* hatching, so the fill reads as a measured quantity rather than a progress bar */
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.13) 0 4px,
+    transparent 4px 8px
+  );
+}
+
+/* When the meter moves, say so. */
+.meter--moved {
+  animation: meter-knock 620ms var(--ease);
+}
+
+@keyframes meter-knock {
+  30% {
+    border-color: var(--court-blue);
+    box-shadow: 0 0 0 3px rgba(46, 74, 107, 0.16);
+  }
 }
 
 .meter-mark {
@@ -211,6 +231,7 @@ button {
 }
 
 .meter-label {
+  position: relative;
   margin: 6px 0 0;
   font-family: var(--doc);
   font-size: 0.62rem;
@@ -220,6 +241,33 @@ button {
 
 .meter-label strong {
   color: var(--ink);
+  font-size: 0.78rem;
+}
+
+/* The delta rises off the bar and fades — a stated fact, never colored as good or bad (§5.9). */
+.meter-delta {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  font-weight: 800;
+  color: var(--court-blue);
+  animation: delta-rise 1400ms var(--ease) forwards;
+}
+
+@keyframes delta-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  18%,
+  62% {
+    opacity: 1;
+    transform: translateY(-9px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
 }
 
 .bar-tools {
@@ -252,18 +300,65 @@ button {
   padding: 32px 24px 0;
 }
 
-/* Faint room behind the scene (§4.2 lowest-clutter): held still, kept well under the text. */
+/* The room behind the scene (§4.2 lowest-clutter): held still, kept well under the text, but
+   present enough to be somewhere. Drawn in depth planes (SceneBackdrop) which are given
+   separate opacities here so the far wall sits back and the near bench carries weight. A
+   vignette pulls the corners down and keeps the eye in the middle band where the reading is. */
 .stage-bg {
   position: absolute;
   inset: 0;
   z-index: 0;
-  opacity: 0.12;
+  opacity: 0.2;
   pointer-events: none;
+  /* Hold the room to the edges: the middle band, where the reading happens, stays clear. */
+  mask-image: radial-gradient(115% 78% at 50% 50%, transparent 34%, #000 78%);
+  -webkit-mask-image: radial-gradient(115% 78% at 50% 50%, transparent 34%, #000 78%);
 }
 .stage-bg svg {
   width: 100%;
   height: 100%;
   display: block;
+}
+
+.stage-bg .bg-far {
+  opacity: 0.5;
+}
+.stage-bg .bg-mid {
+  opacity: 0.7;
+}
+.stage-bg .bg-near {
+  opacity: 0.85;
+}
+
+/* Depth without parallax cost: the planes drift a few pixels on scene entry and settle. */
+@media (prefers-reduced-motion: no-preference) {
+  .stage-bg .bg-far {
+    animation: plane-in 900ms var(--ease) both;
+  }
+  .stage-bg .bg-mid {
+    animation: plane-in 900ms var(--ease) 60ms both;
+  }
+  .stage-bg .bg-near {
+    animation: plane-in 900ms var(--ease) 120ms both;
+  }
+}
+
+@keyframes plane-in {
+  from {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+}
+
+/* A warm shaft of window light across the room — the one atmospheric flourish, kept faint
+   enough that it reads as light in the air rather than as a wash over the paper. */
+.stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(104deg, transparent 22%, rgba(255, 251, 240, 0.5) 33%, transparent 46%);
 }
 
 /* Scene transition: a held frame of Paper Warm that fades out as the new scene mounts (§9.12).
@@ -287,11 +382,47 @@ button {
 
 /* ---------------------------------------------------------------- scenes */
 
+/* The scene column fills the stage it is given, so a short exchange sits in a composed frame
+   instead of clinging to the top of a screen of empty paper. Wider than the old 46rem because
+   the stand puts a figure beside the text. */
 .scene {
-  max-width: 46rem;
+  max-width: 62rem;
   margin: 0 auto;
   padding-bottom: 16px;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
   animation: rise 320ms var(--ease);
+}
+
+/* Scenes whose body is the whole point (the stand, the transcript) let it take the slack. */
+.scene > .dialogue {
+  flex: 1;
+}
+
+/* The column is wide because the stand puts a figure beside the text — but running prose still
+   gets a reading measure. Anything that is read as sentences stays near 46rem (§7.5); only the
+   staged and gridded surfaces use the full width. */
+.prompt,
+.options,
+.readout,
+.chatter,
+.transcript,
+.mistakes,
+.report {
+  max-width: 46rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 @keyframes rise {
@@ -347,6 +478,263 @@ button {
   padding: 32px;
   color: var(--warning);
   font-family: var(--doc);
+}
+
+/* ---------------------------------------------------------------- the stand */
+
+/* Dialogue is most of the game, so it gets the stage rather than a paragraph. The speaker
+   stands at portrait scale, their line types onto the record beside them, and the whole
+   surface is the advance control. The column fills the height it is given so a one-line
+   exchange never leaves a screen of empty paper under it. */
+
+.dialogue {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+/* The room: everyone who has the floor in this scene. The speaker is at full value; the rest
+   recede. Never tinted by side — position and label carry the difference (§1.3). */
+.cast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 2px dashed var(--paper-shadow);
+  flex-wrap: wrap;
+}
+
+.cast-member {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 4px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  opacity: 0.4;
+  filter: saturate(0.5);
+  transition:
+    opacity var(--t-state) var(--ease),
+    filter var(--t-state) var(--ease),
+    border-color var(--t-state) var(--ease),
+    background var(--t-state) var(--ease);
+}
+
+.cast-member .portrait--sm {
+  width: 30px;
+  height: 30px;
+}
+
+.cast-name {
+  font-family: var(--doc);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-mid);
+}
+
+.cast-member--floor {
+  opacity: 1;
+  filter: none;
+  border-color: var(--ink);
+  background: var(--paper-shadow);
+}
+
+.cast-member--floor .cast-name {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* The stand proper. */
+.stand {
+  flex: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 28px;
+  padding: 8px 0 4px;
+  cursor: pointer;
+}
+
+.stand--action {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+
+.stand-figure {
+  position: relative;
+  animation: take-stand 340ms var(--ease);
+}
+
+/* A plinth under the figure so they stand on something instead of floating on paper. */
+.stand-figure::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -14px;
+  width: 132%;
+  height: 12px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: var(--paper-shadow);
+  z-index: -1;
+}
+
+@keyframes take-stand {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
+
+.portrait--lg {
+  width: 96px;
+  height: 96px;
+  font-size: 1.6rem;
+}
+
+/* The witness at scale — the parametric faces (art/Avatar.tsx) are built for exactly this
+   head-and-shoulders framing, and were previously only ever seen at 40px. */
+.portrait--stage {
+  width: 210px;
+  height: 210px;
+  border-width: 3px;
+  border-radius: var(--r-card);
+  font-size: 3rem;
+  box-shadow: 6px 6px 0 rgba(43, 36, 30, 0.14);
+}
+
+/* The line itself: a card with a tail pointing back at whoever is speaking. */
+.say {
+  position: relative;
+  padding: 22px 24px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: var(--r-card);
+  box-shadow: 5px 5px 0 rgba(43, 36, 30, 0.12);
+  animation: rise 260ms var(--ease);
+}
+
+.stand:not(.stand--action) .say::before,
+.stand:not(.stand--action) .say::after {
+  content: "";
+  position: absolute;
+  top: 46px;
+  right: 100%;
+  border: 11px solid transparent;
+}
+.stand:not(.stand--action) .say::before {
+  border-right-color: var(--ink);
+}
+.stand:not(.stand--action) .say::after {
+  margin-right: -3px;
+  border-right-color: var(--paper);
+}
+
+.say-plate {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--paper-shadow);
+  flex-wrap: wrap;
+}
+
+.say-name {
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.say-role {
+  font-family: var(--doc);
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-mid);
+}
+
+.say-text {
+  margin: 0;
+  font-size: 1.28rem;
+  line-height: 1.5;
+  color: var(--ink);
+  min-height: 3.8em; /* holds the card's height steady while the line types in */
+}
+
+/* Stage direction — the room itself acting, not a person: centered, quieter, no plate. */
+.say-text--action {
+  font-style: italic;
+  text-align: center;
+  color: var(--ink-mid);
+  min-height: 0;
+}
+
+.caret {
+  display: none;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  background: var(--court-blue);
+}
+.caret--on {
+  display: inline-block;
+  animation: blink 700ms steps(2, start) infinite;
+}
+@keyframes blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+.say-hint {
+  position: absolute;
+  right: 16px;
+  bottom: 10px;
+  font-family: var(--doc);
+  font-size: 0.58rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--stone);
+  animation: rise 400ms var(--ease);
+}
+
+.actions--stand {
+  margin: 20px 0 8px;
+  padding-top: 16px;
+  border-top: 2px solid var(--paper-shadow);
+}
+
+.btn--ghost[aria-pressed="true"] {
+  color: var(--court-blue);
+  text-decoration-color: var(--court-blue);
+  font-weight: 800;
+}
+
+/* The backlog. A juror may always look back at what was said. */
+.record {
+  margin-top: 4px;
+  padding: 18px 20px;
+  max-height: 42vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--paper-2);
+  border: 2px solid var(--ink);
+  border-radius: var(--r-card);
+  animation: rise 240ms var(--ease);
+}
+
+.record-head {
+  margin: 0 0 14px;
+  font-family: var(--doc);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--court-blue);
 }
 
 /* ---------------------------------------------------------------- transcript */
@@ -616,6 +1004,65 @@ button {
   color: var(--ink-mid);
 }
 
+/* The cross-examination reuses the stand, but the witness holds still: they are in the box for
+   the whole scene, and only the line under them changes. */
+.stand--fixed {
+  flex: none;
+  cursor: default;
+  align-items: start;
+  margin-bottom: 8px;
+}
+
+.stand--fixed .say-plate {
+  margin-top: 6px;
+}
+
+/* The oath tag: this person is under penalty, which is the whole reason a contradiction bites. */
+.stand-oath {
+  position: absolute;
+  left: 50%;
+  bottom: -11px;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper);
+  font-family: var(--doc);
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--ink-mid);
+  white-space: nowrap;
+}
+
+/* Progress through the sworn account. Worked lines read as spent; the current one is open. */
+.ticks {
+  list-style: none;
+  display: flex;
+  gap: 5px;
+  margin: 14px 0 0;
+  padding: 0;
+}
+
+.tick {
+  width: 22px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--paper-shadow);
+  border: 1px solid var(--disabled);
+}
+
+.tick--past {
+  background: var(--stone);
+  border-color: var(--stone);
+}
+
+.tick--here {
+  background: var(--court-blue);
+  border-color: var(--court-blue);
+  transform: scaleY(1.6);
+}
+
 /* A sworn statement is quoted, official record → document face (§7.7). */
 .statement {
   margin: 0 0 16px;
@@ -685,12 +1132,44 @@ button {
   color: var(--warning);
 }
 
+/* Presenting a document is the player's one accusatory act. It takes the whole room: the
+   court dims, the exhibits come up, and the line under challenge stays quoted at the top so
+   the player is choosing *against something* rather than browsing a folder. */
+.board-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(43, 36, 30, 0.42);
+  animation: scrim-in 180ms var(--ease);
+}
+
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .board {
-  padding: 16px;
-  margin-bottom: 16px;
-  background: var(--paper-2);
-  border: 2px dashed var(--stone);
+  width: min(46rem, 100%);
+  max-height: 84vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 24px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
   border-radius: var(--r-card);
+  box-shadow: 8px 8px 0 rgba(43, 36, 30, 0.3);
+  animation: board-in 220ms var(--ease);
+}
+
+@keyframes board-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
 }
 
 .board-head {
@@ -699,6 +1178,19 @@ button {
   font-size: 0.68rem;
   letter-spacing: 0.1em;
   color: var(--court-blue);
+}
+
+/* The line you are challenging, held in view while you choose. */
+.board-quote {
+  margin: 0 0 20px;
+  padding: 12px 16px;
+  background: var(--paper-2);
+  border-left: 4px solid var(--ink);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  font-family: var(--doc);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--ink-mid);
 }
 
 /* ---------------------------------------------------------------- exhibits */
@@ -839,13 +1331,16 @@ button {
   padding: 0;
   display: grid;
   gap: 10px;
+  counter-reset: opt;
 }
 
+/* A juror's decision is the heaviest thing they do, so an option is a card you take rather
+   than a row you tick: numbered (and keyable 1–9), with room to breathe. */
 .option {
   position: relative;
   width: 100%;
   min-height: 44px;
-  padding: 16px 18px;
+  padding: 18px 44px 18px 60px;
   text-align: left;
   background: var(--paper);
   border: 2px solid var(--ink);
@@ -863,10 +1358,51 @@ button {
     opacity var(--t-panel) var(--ease);
 }
 
+/* The number is the shortcut key — the same mark the keyboard handler listens for. */
+.option::before {
+  counter-increment: opt;
+  content: counter(opt);
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--stone);
+  border-radius: 999px;
+  background: var(--paper);
+  font-family: var(--doc);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-mid);
+  transition:
+    border-color var(--t-state) var(--ease),
+    background var(--t-state) var(--ease),
+    color var(--t-state) var(--ease);
+}
+
 .option:hover:not(:disabled) {
   border-left-color: var(--hover);
   transform: translateY(-2px);
-  box-shadow: 0 3px 0 rgba(43, 36, 30, 0.14);
+  box-shadow: 4px 4px 0 rgba(43, 36, 30, 0.16);
+}
+
+.option:hover:not(:disabled)::before {
+  border-color: var(--hover);
+  background: var(--hover);
+  color: var(--paper);
+}
+
+/* The scale and ballot layouts put the label dead center; the number would fight it. */
+.options--scale .option,
+.options--ballot .option {
+  padding: 18px 16px;
+}
+.options--scale .option::before,
+.options--ballot .option::before {
+  display: none;
 }
 
 .option:disabled {
@@ -1505,6 +2041,51 @@ button {
     font-size: 1.7rem;
   }
 
+  /* No room for a figure beside the text: the speaker sits above their line, and the tail
+     turns to point up at them rather than sideways into the margin. */
+  .stand,
+  .stand--fixed {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 18px;
+  }
+
+  .stand--fixed {
+    justify-items: stretch;
+  }
+
+  .portrait--stage {
+    width: 148px;
+    height: 148px;
+  }
+
+  .stand:not(.stand--action) .say::before,
+  .stand:not(.stand--action) .say::after {
+    top: auto;
+    right: auto;
+    bottom: 100%;
+    left: 32px;
+    border-right-color: transparent;
+  }
+  .stand:not(.stand--action) .say::before {
+    border-bottom-color: var(--ink);
+  }
+  .stand:not(.stand--action) .say::after {
+    margin-right: 0;
+    margin-bottom: -3px;
+    border-bottom-color: var(--paper);
+  }
+
+  .say-text {
+    font-size: 1.12rem;
+    min-height: 0;
+  }
+
+  /* "click, space or ↵" is a lie on a touch device, and the tap target is the whole card. */
+  .say-hint {
+    display: none;
+  }
+
   .ledger {
     grid-template-columns: 1fr;
   }
@@ -1555,16 +2136,28 @@ button {
 }
 
 .title {
+  position: relative;
   grid-auto-rows: min-content;
   gap: 8px;
   text-align: center;
 }
 
+/* The same shaft of window light that falls across the stage, so the menu and the courtroom
+   read as one room rather than two products. */
+.title::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(104deg, transparent 20%, rgba(255, 251, 240, 0.6) 34%, transparent 50%);
+}
+
 .title-stage {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: min(640px, 100%);
+  width: min(760px, 100%);
 }
 
 /* The wordmark sits above the illustration's reserved negative space (§2.6). Display level,

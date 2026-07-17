@@ -5,6 +5,7 @@ import { useGame } from "../store/GameContext";
 import { useShellNav } from "./App";
 import { SceneBackdrop, backdropFor } from "./art/SceneBackdrop";
 import { Dock } from "./Dock";
+import { DoubtMeter } from "./DoubtMeter";
 import { GavelIcon } from "./Icon";
 import { SceneRouter } from "./SceneRouter";
 
@@ -43,15 +44,7 @@ export function Shell() {
           {scene?.title ?? "—"}
         </p>
 
-        <div className="bar-meter">
-          <div className="meter" role="img" aria-label={`Reasonable doubt at ${doubt} percent`}>
-            <div className="meter-fill" style={{ width: `${doubt}%` }} />
-            <div className="meter-mark" style={{ left: "50%" }} />
-          </div>
-          <p className="meter-label">
-            REASONABLE DOUBT <strong>{doubt}</strong>
-          </p>
-        </div>
+        <DoubtMeter doubt={doubt} />
 
         <button
           type="button"

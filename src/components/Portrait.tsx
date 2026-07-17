@@ -12,7 +12,7 @@ import { Avatar } from "./art/Avatar";
  *
  * `id` omitted is the player's own seat (Juror 6), who gets the deliberately neutral face (§3.24).
  */
-export function Portrait({ id, size = "md" }: { id?: string; size?: "sm" | "md" }) {
+export function Portrait({ id, size = "md" }: { id?: string; size?: "sm" | "md" | "lg" | "stage" }) {
   const { caseFile } = useGame();
   const character = id ? characterById(caseFile, id) : undefined;
 
@@ -22,7 +22,7 @@ export function Portrait({ id, size = "md" }: { id?: string; size?: "sm" | "md" 
   // The player seat — no character id, but still a face rather than an empty plate.
   if (!id) {
     return (
-      <div className="portrait portrait--court" title="You — Juror 6">
+      <div className={`portrait portrait--${size} portrait--court`} title="You — Juror 6">
         <Avatar config={PLAYER_FACE} idle={seed} />
       </div>
     );
