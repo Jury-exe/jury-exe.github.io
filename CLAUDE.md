@@ -41,7 +41,7 @@ Do not re-derive or duplicate these — read them:
 | `docs/DATA_MODEL.md` | The **contract**: `CaseFile`/`Effect`/`Scene`/`GameState` types. Freeze first; everything depends on it. |
 | `docs/BUILD_GUIDE.md` | Architecture, target folder layout, phased build order, Pages deploy workflow. |
 | `docs/TIMELINE.md` | Dependency graph and per-role parallel tracks. |
-| `docs/AI_DELIBERATION.md` | Cloudflare Worker + Anthropic API for the optional AI deliberation. |
+| `docs/AI_DELIBERATION.md` | Cloudflare Worker + Gemini API for the optional AI deliberation. |
 
 ## Architecture invariants
 
@@ -68,9 +68,9 @@ zero-dependency). Don't reach for Zustand/XState without cause.
 
 ## The AI boundary (two hard rules)
 
-The Anthropic API key **must never reach the browser bundle** — a static front end is
+The Gemini API key **must never reach the browser bundle** — a static front end is
 readable by anyone. The key lives only as a Cloudflare Worker secret; the browser talks to
-the Worker, and the Worker talks to Anthropic. `src/lib/workerClient.ts` and the `/worker`
+the Worker, and the Worker talks to Gemini. `src/lib/workerClient.ts` and the `/worker`
 dev proxy in `vite.config.js` exist for exactly this. `VITE_WORKER_URL` (a public URL) is
 the only AI-related value the front end gets.
 

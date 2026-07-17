@@ -3,8 +3,14 @@
 Local development secrets go in `worker/.dev.vars`. This file is ignored by git.
 
 ```ini
-API_KEY=your_real_api_key_here
+API_KEY=your_real_gemini_api_key_here
+# GEMINI_MODEL=models/gemini-2.5-flash
 ```
+
+`API_KEY` is still accepted so existing local and Cloudflare secrets keep working.
+`GEMINI_API_KEY` is also supported if you prefer the more explicit name. The Worker
+tries Gemini 2.5 Flash first, then falls back to another Flash-family model if Google
+rejects that model for the current key.
 
 For the deployed Cloudflare Worker, set the secret with:
 

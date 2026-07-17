@@ -185,7 +185,7 @@ Exit criteria: a full playthrough of the real case, from opening to a scored das
 
 The game must be fully playable without this — `DeliberationScene` ships with a
 `'scripted'` fallback. When ready, add the `'ai'` mode: the Cloudflare Worker calls the
-Anthropic API and returns juror dialogue reacting to the player's actual run. Full spec
+Gemini API and returns juror dialogue reacting to the player's actual run. Full spec
 in [AI_DELIBERATION.md](AI_DELIBERATION.md). Programmer A (worker) + B (UI).
 
 ### Phase 4 — Audio, settings, polish, accessibility

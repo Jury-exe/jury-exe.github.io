@@ -54,7 +54,7 @@ re-sync at integration points.
         ▼                       ▼
 ┌───────────────┐      ┌───────────────────┐
 │ Verdict +     │      │ AI DELIBERATION    │ (optional; scripted
-│ Dashboard     │      │ (worker + Claude)  │  fallback ships first)
+│ Dashboard     │      │ (worker + Gemini)  │  fallback ships first)
 └───────────────┘      └───────────────────┘
         │
         ▼
@@ -122,7 +122,7 @@ Milestone: **full case is playable start-to-dashboard. Shippable without AI/audi
 
 | Role | Task |
 |------|------|
-| Prog A | Cloudflare Worker + Anthropic API (see AI_DELIBERATION.md); deploy worker |
+| Prog A | Cloudflare Worker + Gemini API (see AI_DELIBERATION.md); deploy worker |
 | Prog B | Deliberation UI; switch `DeliberationScene.mode` from `'scripted'` to `'ai'` |
 | Writer | Deliberation prompt seed + scripted fallback lines; tune confidence deltas |
 | Sound | Deliberation ambience; polish pass on existing SFX |

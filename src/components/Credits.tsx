@@ -7,7 +7,7 @@ const CREDITS: { role: string; who: string }[] = [
   { role: "Design & Engineering", who: "Data-driven scene machine, engine & UI" },
   { role: "Art Direction", who: "Jury.exe Art Bible v1.0 — Production Baseline" },
   { role: "Illustration", who: "Flat-vector courtroom, seal & iconography" },
-  { role: "Deliberation AI", who: "Cloudflare Worker + Anthropic API (optional)" },
+  { role: "Deliberation AI", who: "Cloudflare Worker + Gemini API (optional)" },
 ];
 
 export function Credits({ onBack }: { onBack: () => void }) {

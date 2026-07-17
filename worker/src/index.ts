@@ -1,5 +1,7 @@
 export interface Env {
   API_KEY?: string;
+  GEMINI_API_KEY?: string;
+  GEMINI_MODEL?: string;
 }
 
 const corsHeaders = {
@@ -47,31 +49,127 @@ interface JurorLine {
   leaning: "guilty" | "not_guilty" | "undecided";
 }
 
-async function deliberate(request: Request, apiKey: string): Promise<Response> {
-  const snapshot = await request.json();
+interface GeminiGenerateContentResponse {
+  candidates?: {
+    content?: {
+      parts?: {
+        text?: string;
+      }[];
+    };
+  }[];
+}
 
-  const upstream = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "anthropic-version": "2023-06-01",
-      "x-api-key": apiKey,
+interface GeminiFailure {
+  model: string;
+  status: number;
+  detail: string;
+}
+
+const DEFAULT_GEMINI_MODEL = "models/gemini-2.5-flash";
+const GEMINI_FALLBACK_MODELS = ["models/gemini-2.5-flash-lite", "models/gemini-3.1-flash-lite"];
+
+let cachedWorkingModel: string | undefined;
+
+function normalizeGeminiModel(model: string): string {
+  const trimmed = model.trim();
+  return trimmed.startsWith("models/") ? trimmed : `models/${trimmed}`;
+}
+
+function candidateModels(env: Env): string[] {
+  const models = [env.GEMINI_MODEL, cachedWorkingModel, DEFAULT_GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS]
+    .filter((model): model is string => Boolean(model?.trim()))
+    .map(normalizeGeminiModel);
+
+  return [...new Set(models)];
+}
+
+async function callGeminiModel(apiKey: string, model: string, snapshot: unknown) {
+  const upstream = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: SYSTEM }],
+        },
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: JSON.stringify(snapshot) }],
+          },
+        ],
+        generationConfig: {
+          maxOutputTokens: 900,
+          responseMimeType: "application/json",
+          temperature: 0.7,
+        },
+      }),
     },
-    body: JSON.stringify({
-      model: "claude-sonnet-5",
-      max_tokens: 900,
-      system: SYSTEM,
-      messages: [{ role: "user", content: JSON.stringify(snapshot) }],
-    }),
-  });
+  );
+
+  const detail = await upstream.text();
 
   if (!upstream.ok) {
-    const detail = await upstream.text();
-    return json({ error: `Anthropic API ${upstream.status}`, detail }, { status: 502 });
+    return { ok: false as const, failure: { model, status: upstream.status, detail } };
   }
 
-  const payload = (await upstream.json()) as { content?: { type: string; text?: string }[] };
-  const text = payload.content?.find((block) => block.type === "text")?.text ?? "";
+  let payload: GeminiGenerateContentResponse;
+
+  try {
+    payload = JSON.parse(detail) as GeminiGenerateContentResponse;
+  } catch {
+    return {
+      ok: false as const,
+      failure: { model, status: 502, detail: "Gemini response was not valid JSON." },
+    };
+  }
+
+  const text =
+    payload.candidates?.[0]?.content?.parts
+      ?.map((part) => part.text ?? "")
+      .join("")
+      .trim() ?? "";
+
+  if (!text) {
+    return {
+      ok: false as const,
+      failure: { model, status: 502, detail: "Gemini response did not include text." },
+    };
+  }
+
+  return { ok: true as const, model, text };
+}
+
+async function deliberate(request: Request, env: Env, apiKey: string): Promise<Response> {
+  const snapshot = await request.json();
+  let lastFailure: GeminiFailure | undefined;
+  let text = "";
+
+  for (const model of candidateModels(env)) {
+    const result = await callGeminiModel(apiKey, model, snapshot);
+
+    if (result.ok) {
+      cachedWorkingModel = result.model;
+      text = result.text;
+      break;
+    }
+
+    lastFailure = result.failure;
+  }
+
+  if (!text) {
+    return json(
+      {
+        error: `Gemini API ${lastFailure?.status ?? 502}`,
+        model: lastFailure?.model,
+        detail: lastFailure?.detail ?? "No Gemini model returned usable text.",
+      },
+      { status: 502 },
+    );
+  }
 
   // The model was asked for bare JSON, but a stray prose wrapper must not 500 the game —
   // the browser falls back to the scripted jury room on any failure here.
@@ -98,19 +196,21 @@ export default {
     }
 
     // The key lives here and only here. A static front end is readable by anyone, so it
-    // must never hold it: the browser talks to this Worker, this Worker talks to Anthropic.
-    if (!env.API_KEY?.trim()) {
+    // must never hold it: the browser talks to this Worker, this Worker talks to Gemini.
+    const apiKey = env.GEMINI_API_KEY?.trim() || env.API_KEY?.trim();
+
+    if (!apiKey) {
       return json(
         {
           error:
-            "Missing API_KEY secret. Add it to worker/.dev.vars locally or run npm run worker:secret for Cloudflare.",
+            "Missing Gemini API key. Add API_KEY or GEMINI_API_KEY to worker/.dev.vars locally, or set the Worker secret in Cloudflare.",
         },
         { status: 500 },
       );
     }
 
     if (url.pathname === "/deliberate" && request.method === "POST") {
-      return deliberate(request, env.API_KEY);
+      return deliberate(request, env, apiKey);
     }
 
     if (url.pathname === "/" && request.method === "GET") {
