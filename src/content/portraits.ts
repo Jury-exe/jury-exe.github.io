@@ -33,10 +33,10 @@ export const PORTRAITS: Record<string, FaceConfig> = {
   char_judge: { skin: SKIN.umber, hair: "#b8b0a0", brow: SILVER_BROW, wear: "#2b241e", style: "flatBob", mouth: "mid", jabot: true },
 
   // Prosecutor Daniel Hart — dark side-part, charcoal-navy suit, the one reserved Ember tie, wide mouth.
-  char_hart: { skin: SKIN.sand, hair: "#2b241e", wear: "#2e3b4a", tie: "#c1502e", style: "part", mouth: "wide" },
+  char_hart: { skin: SKIN.sand, hair: "#2b241e", wear: "#2e3b4a", tie: "#5f6a7d", style: "part", mouth: "wide" },
 
   // Defense Nadia Reyes — coiled natural hair up, teal-forest suit, Ochre scarf, wide mouth.
-  char_reyes: { skin: SKIN.sienna, hair: "#2b241e", wear: "#2e5c4a", tie: "#d4a23a", style: "up", mouth: "wide" },
+  char_reyes: { skin: SKIN.sienna, hair: "#2b241e", wear: "#2e5c4a", tie: "#8d9aa6", style: "up", mouth: "wide" },
 
   // Evan Brooks — disheveled hair, ill-fitting Slate Blue jacket, narrow mouth, left brow lower (§3.4).
   suspect_brooks: { skin: SKIN.honey, hair: "#4a3a2a", wear: "#4a6b8a", style: "mess", mouth: "narrow", browShift: 2 },
@@ -45,10 +45,10 @@ export const PORTRAITS: Record<string, FaceConfig> = {
   suspect_vale: { skin: SKIN.ivory, hair: "#2b241e", wear: "#3b4552", tie: "#b8b0a0", style: "part", mouth: "mid", browShift: -1.5 },
 
   // Lena Ortiz — low loose bun with flyaways, Rust cardigan, expressive high brows.
-  wit_lena: { skin: SKIN.amber, hair: "#2b241e", wear: "#b8583e", style: "bun", mouth: "mid" },
+  wit_lena: { skin: SKIN.amber, hair: "#2b241e", wear: "#6d6572", style: "bun", mouth: "mid" },
 
   // Marcus Reed — close-cropped, broad build, navy uniform + Badge Gold, low brows.
-  wit_marcus: { skin: SKIN.umber, hair: "#2b241e", wear: "#3a4048", style: "crop", mouth: "mid", broad: true, badge: "#c9a227" },
+  wit_marcus: { skin: SKIN.umber, hair: "#2b241e", wear: "#3a4048", style: "crop", mouth: "mid", broad: true, badge: "#a3b4c2" },
 
   // Dr. Priya Shah — neat silver-black updo, Clinical Teal blazer, rectangular reading glasses.
   wit_shah: { skin: SKIN.sand, hair: "#6e6a64", brow: SILVER_BROW, wear: "#4e7a78", style: "up", mouth: "narrow", glasses: true },
@@ -58,14 +58,14 @@ export const PORTRAITS: Record<string, FaceConfig> = {
 
   // The five jurors + foreperson — each a distinct hair/wardrobe silhouette, equal-weight (§3.24).
   juror_grace: { skin: SKIN.amber, hair: "#2b241e", wear: "#3e5c7a", style: "crop", mouth: "mid" },
-  juror_malcolm: { skin: SKIN.espresso, hair: "#3a2a1e", wear: "#7a5c3e", style: "mess", mouth: "mid", browShift: -1.5 },
+  juror_malcolm: { skin: SKIN.espresso, hair: "#3a2a1e", wear: "#5c5a52", style: "mess", mouth: "mid", browShift: -1.5 },
   juror_tessa: { skin: SKIN.sand, hair: "#2b241e", wear: "#5c7a6e", style: "up", mouth: "mid" },
-  juror_noah: { skin: SKIN.honey, hair: "#4a3a2a", wear: "#d4c08a", style: "mess", mouth: "mid" },
+  juror_noah: { skin: SKIN.honey, hair: "#4a3a2a", wear: "#aab0b6", style: "mess", mouth: "mid" },
   juror_foreperson: { skin: SKIN.amber, hair: "#5a5147", wear: "#3e4a5c", style: "crop", mouth: "mid" },
 
   // Court officers (Tier 2) — efficient, procedural designs.
   char_clerk: { skin: SKIN.amber, hair: "#4a3a2a", wear: "#5a6472", style: "crop", mouth: "mid" },
-  char_bailiff: { skin: SKIN.espresso, hair: "#2b241e", wear: "#2e3440", style: "crop", mouth: "mid", broad: true, badge: "#c9a227" },
+  char_bailiff: { skin: SKIN.espresso, hair: "#2b241e", wear: "#2e3440", style: "crop", mouth: "mid", broad: true, badge: "#a3b4c2" },
 };
 
 // Vale and Evan on the stand reuse their defendant faces exactly.

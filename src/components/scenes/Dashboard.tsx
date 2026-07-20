@@ -23,6 +23,16 @@ export function Dashboard() {
   const name = (id: string) => evidenceById(caseFile, id)?.name ?? id;
   const knewTheBurden = state.flags["knows_the_burden"] === true;
 
+  // The sequence the player chose on the case board, resolved back to lead labels. Read off
+  // leadsTaken (which is ordered) rather than off the scene history, so it survives a replay.
+  const leadLabels = new Map(
+    caseFile.scenes
+      .filter((s) => s.type === "case_board")
+      .flatMap((s) => (s.type === "case_board" ? s.leads : []))
+      .map((l) => [l.id, l.label.replace(/^Call /, "")]),
+  );
+  const witnessOrder = state.leadsTaken.map((id) => leadLabels.get(id) ?? id);
+
   return (
     <section className="scene scene--dashboard">
       <header className="debrief-crest">
@@ -109,6 +119,25 @@ export function Dashboard() {
           {report.missedEvidence.length === 0
             ? "None."
             : report.missedEvidence.map(name).join(", ")}
+        </dd>
+
+        {/* The live-testimony clock only means something if running it out is named back to
+            the player. A line that went by unchallenged is counted here whether or not the
+            player ever knew there was something in it. */}
+        <dt>Lines you let stand</dt>
+        <dd>
+          {state.missedStatements.length === 0
+            ? "None — you spoke up on every line that needed it."
+            : `${state.missedStatements.length} ${
+                state.missedStatements.length === 1 ? "statement" : "statements"
+              } went onto the record unchallenged while you were deciding.`}
+        </dd>
+
+        <dt>The order you called them</dt>
+        <dd>
+          {witnessOrder.length === 0
+            ? "—"
+            : `${witnessOrder.join(" → ")}. Everything you knew walking into each room, you chose.`}
         </dd>
       </dl>
 

@@ -1,45 +1,94 @@
-/* Jury.exe — visual system, per the Art Bible (Production Baseline v1.0).
-   The register is editorial illustration on warm paper, not a terminal: Paper Warm ground,
-   Ink Umber linework, a geometric humanist sans for the interface and testimony, a document
-   monospace for anything quoted as an official record. Rounded corners throughout (courts are
-   procedural but administered by humans); hard corners are reserved for evidence.
+/* Jury.exe — visual system: COLD SLATE (v3.0).
+   This supersedes both the flat-vector Art Bible ("editorial illustration on warm paper")
+   and the v2.0 warm noir. The register is a modern legal procedural, not a hard-boiled
+   comic: a cold blue-gray ground, hard fluorescent light with no warmth in it, cool white
+   linework, and a single saturated blue — the light itself — as the only real color in it.
 
-   Two rules from the bible are load-bearing and enforced here at the value level:
-   — Color never carries morality or truth-value (§1.3, §3.1, §5.9). No side of the case is
-     rendered in a "good/bad" hue; the two poles of any comparison sit in equal-weight
-     institutional neutrals, distinguished by position and label, never by red-vs-green.
-   — Semantic color (Warning / Success) is reserved for the player's own actions and flags
-     (§5.7) — never applied to a witness or a piece of evidence to suggest which side wins. */
+   The warmth is gone on purpose and should stay gone. v2.0 lit the whole game with an amber
+   key, which made every surface either gold or black and left the UI reading as one long
+   sepia wash. Nothing here is tungsten-lit. If a new value needs to be warm to work, that
+   is a signal the composition is leaning on hue where it should be leaning on VALUE.
+
+   The token NAMES are unchanged on purpose. All 2,600 lines below (and every SVG in
+   components/art) resolve color through these custom properties, so inverting the value
+   scale here re-skins the entire game without touching a single call site. Read `--paper`
+   as "the ground" and `--ink` as "the mark on it"; in noir the ground is dark and the mark
+   is light, but their structural roles are identical.
+
+   Two rules survive the restyle and are still enforced at the value level:
+   — Color never carries morality or truth-value. No side of the case is rendered in a
+     "good/bad" hue; the two poles of any comparison sit in equal-weight neutrals,
+     distinguished by position, label, and LIGHT — never by red-vs-green.
+   — Semantic color (Warning / Success) is reserved for the player's own actions and flags,
+     never applied to a witness or exhibit to suggest which side wins. */
 
 :root {
-  /* Neutral base — "Courtroom Neutral" (§5.3). Paper Warm and Ink Umber are the two ends of
-     the entire value range; pure black and pure white are never used. */
-  --paper: #f4eee2;
-  --paper-shadow: #e4dbc9;
-  --paper-2: #efe7d8; /* interpolated recess between the two, for layered surfaces */
-  --ink: #2b241e;
-  --ink-mid: #5a5147;
-  --stone: #9c9488;
+  /* Neutral base — cold slate, and almost the entire palette.
+     Six of the seven values below are within a few points of neutral on the blue side. The
+     game is built out of VALUE steps in this ramp; hue is what's left over. Text lands
+     around 12:1, comfortably past WCAG AA without the near-white-on-near-black glare that
+     made v2.0 read as an OS high-contrast theme. */
+  --paper: #1b1e22; /* the ground: the room, lit by nothing warm */
+  --paper-shadow: #101317; /* deepest occlusion — reserved, not the default backdrop */
+  --paper-2: #262b31; /* a raised surface */
+  --paper-3: #313840; /* a lit plane */
+  --ink: #dfe4ea; /* cool white — linework and body copy */
+  --ink-mid: #bcc6d1; /* secondary linework, captions — ~10:1 on --paper */
+  --stone: #97a1ac; /* the faintest readable mark — ~7:1 on --paper, still AA at body size */
 
-  /* Institutional accent (§5.4) — the court's own blue, and the source of UI interactivity. */
-  --court-blue: #2e4a6b;
-  --court-blue-light: #6e8fb0;
+  /* The key light. Cold fluorescent — the courthouse's own overhead tubes, not a window at
+     golden hour. It carries no hue of its own beyond a faint blue, so lighting a surface
+     raises its VALUE without tinting it. This is what lets the one red below stay the only
+     thing on screen that is actually a color. */
+  --key: #cfdae4;
+  --key-hot: #eaf1f7;
+  --key-dim: #3d4a56;
 
-  /* Semantic UI colors (§5.7) — player actions and flags only, never the world. */
-  --warning: #b8542e;
-  --success: #4a7a5c;
-  --interactive: #2e4a6b;
-  --hover: #4a6b8a;
-  --disabled: #c9c2b4;
+  /* Institutional chrome — held deliberately GRAY-of-blue rather than blue, so it stays
+     background and the accent below has room to be the only blue that means something. */
+  --court-blue: #78838d;
+  --court-blue-light: #a3aeb8;
 
-  /* Location accents (§5.6) — used only as quiet, equal-weight neutrals in shared chrome.
-     Warm oak and cool court blue form the game's warm/cool material duality (§4.2), which is
-     how two-sided comparisons are told apart without a morality hue. */
-  --oak: #9c7a52;
-  --deliberation-amber: #c99a55;
-  --slate-teal: #4a6b6b;
-  --screen-blue: #3e6b8a;
-  --concrete: #7a8088;
+  /* THE ACCENT — cold, not warm.
+     This was an oxblood red, and it looked pasted on: in a palette where every single other
+     value is a cool gray-blue, a warm red is the one hue that shares nothing with anything
+     around it, so it read as a UI kit dropped onto someone else's art. The accent is now
+     the light itself, pushed to full chroma — the same blue the windows throw, just
+     saturated until it commands. It belongs to the room, and it is still the only
+     saturated thing in the game.
+
+     Reserved for the player's own acts: objecting, choosing, committing. Never applied to
+     a witness, an exhibit, or a side of the case. */
+  --interactive: #5e9ecb;
+  --hover: #7db4de;
+  --success: #5f9488; /* cool sage — inside the palette, reads as "good" without going green */
+  --disabled: #333a41;
+
+  /* Genuine mistakes only — a wrong exhibit, a line let stand. Dusty and desaturated so it
+     registers as "that went badly" without becoming a second theme color; it should appear
+     rarely enough that most playthroughs barely see it. */
+  --warning: #b6746a;
+
+  /* The accent splits by ROLE, because one value can't do both jobs: `--interactive` and
+     `--hover` are FILLS (with `--on-accent` over them), `--accent-text` is the same blue
+     lifted until it is readable as a mark on the dark ground. Don't use one where the other
+     belongs — that swap is how the accent silently becomes unreadable. */
+  --on-accent: #0e1418; /* dark type on the bright fill: 6.5:1 */
+  --accent-text: #8dbde3; /* on the ground: 8.0:1 */
+
+  /* Location accents — quiet, equal-weight cool neutrals in shared chrome. `--oak` keeps its
+     name (it is referenced widely) but is now stained wood in cold light, not honey oak. */
+  --oak: #4d4a44;
+  --oak-lit: #7a756b;
+  --deliberation-amber: #8d9aa6; /* name kept for call sites; no longer amber at all */
+  --slate-teal: #46626a;
+  --screen-blue: #4d7590;
+  --concrete: #565d65;
+
+  /* Hairlines. Panel separation is carried by these plus the surface steps above, so no
+     rule ever has to be bright enough to draw attention on its own. */
+  --edge: rgba(223, 228, 234, 0.1);
+  --edge-lit: rgba(207, 218, 228, 0.22);
 
   /* Type (§7.2). Primary: geometric sans with humanist warmth and rounded terminals
      (Nunito Sans register) — the shape language rendered as letterforms. Document: a
@@ -73,11 +122,123 @@ body {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 18px; /* Body baseline (§7.4) */
+  font-size: 18px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   overflow: hidden; /* the page never scrolls; the stage and the dock do */
+}
+
+/* ---------------------------------------------------------------- noir atmosphere
+
+   Four stacked, purely-decorative layers that sit above the art and below the text. Together
+   they are what separates "flat vector on a dark background" from "a printed comic panel":
+
+     halftone — a fine dot screen, the single strongest signal that this is ink on paper
+                rather than a UI. Scaled small (3px) so it reads as print, not as a pattern.
+     grain    — non-repeating luminance noise from an inline SVG turbulence filter, which
+                breaks up the flat fills and the gradient banding the key light would
+                otherwise show.
+     vignette — pulls the corners down so the eye lands center-stage. This is the layer
+                doing most of the "cinematic" work.
+     key      — the amber raking light itself, thrown from upper-left, motivated by the
+                window bank in the backdrop art.
+
+   All four are pointer-events:none and aria-hidden, and all four are suppressed under
+   prefers-reduced-transparency / forced-colors so the text contrast never depends on them. */
+
+.atmos {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.atmos::before,
+.atmos::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+/* Halftone dot screen — multiply so it darkens the fills without touching pure blacks.
+   Dialled well back from v2.0 (0.55 at 0.5 alpha): at that strength the screen stopped
+   reading as print texture and started reading as a dirty monitor, and it was scrubbing
+   contrast off body copy sitting underneath it. Texture should be felt, not seen. */
+.atmos::before {
+  background-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.34) 0.6px, transparent 0.7px);
+  background-size: 3px 3px;
+  mix-blend-mode: multiply;
+  opacity: 0.2;
+}
+
+/* vignette — a soft corner falloff. Shallow: it should frame the eye, not tunnel it. */
+.atmos::after {
+  background:
+    radial-gradient(130% 100% at 50% 45%, transparent 46%, rgba(10, 8, 6, 0.26) 84%, rgba(10, 8, 6, 0.52) 100%);
+}
+
+.atmos-grain {
+  position: absolute;
+  inset: -50%;
+  opacity: 0.06;
+  mix-blend-mode: overlay;
+  animation: grain-drift 900ms steps(3) infinite;
+  /* Promote to its own compositor layer. Without this the feTurbulence field — which covers
+     four viewports — is re-rasterized on every step of the drift, and it is doing that behind
+     every screen in the game. Transform-only animation on a promoted layer rasterizes once. */
+  will-change: transform;
+}
+
+/* The grain must never sit still — a frozen noise field reads as a dirty screen, while a
+   3-step shuffle at ~1s reads as film. Movement is in whole pixels via translate only. */
+@keyframes grain-drift {
+  0% { transform: translate(0, 0); }
+  33% { transform: translate(-2%, 1%); }
+  66% { transform: translate(1%, -2%); }
+  100% { transform: translate(0, 0); }
+}
+
+/* the key light — cold overheads, thrown from the upper left, screened over everything */
+.atmos-key {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(70% 55% at 18% -8%, rgba(207, 218, 228, 0.1) 0%, transparent 62%),
+    radial-gradient(50% 40% at 88% 4%, rgba(207, 218, 228, 0.05) 0%, transparent 66%);
+  mix-blend-mode: screen;
+}
+
+/* Letterbox bars. Off by default (0 height); the cutscene layer animates them in, which is
+   what sells a scripted beat as "the game took the camera away from you". */
+.atmos-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  background: #000;
+  transition: height 520ms var(--ease);
+}
+
+.atmos-bar--top { top: 0; }
+.atmos-bar--bottom { bottom: 0; }
+
+body[data-cinema="on"] .atmos-bar {
+  height: clamp(28px, 7vh, 72px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atmos-grain { animation: none; }
+}
+
+/* Texture is decoration, never a carrier of meaning — drop all of it when the user has asked
+   for less transparency, or when the OS is forcing its own colors. */
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .atmos-grain,
+  .atmos-key,
+  .atmos::before {
+    display: none;
+  }
 }
 
 button {
@@ -99,17 +260,22 @@ button {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 2px minmax(0, 1fr);
   background:
-    radial-gradient(1100px 520px at 72% -12%, #faf6ec 0%, transparent 70%),
+    radial-gradient(1100px 520px at 18% -12%, rgba(207, 218, 228, 0.09) 0%, transparent 68%),
     var(--paper);
 }
 
+/* The chrome sits in near-total shadow so the lit stage is unambiguously the subject. The
+   bottom rule is the key light catching the edge of the bar, not a border. */
 .bar {
   display: flex;
   align-items: center;
   gap: 20px;
   padding: 12px 24px;
-  background: var(--paper);
-  border-bottom: 2px solid var(--ink);
+  background: linear-gradient(180deg, var(--paper-2) 0%, var(--paper-shadow) 100%);
+  border-bottom: 1px solid var(--edge-lit);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.42), 0 8px 24px rgba(0, 0, 0, 0.5);
+  position: relative;
+  z-index: 20;
 }
 
 .bar-id {
@@ -193,7 +359,7 @@ button {
   position: relative;
   height: 14px;
   background: var(--paper-shadow);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
   border-radius: var(--r-sm);
   overflow: hidden;
 }
@@ -218,7 +384,7 @@ button {
 @keyframes meter-knock {
   30% {
     border-color: var(--court-blue);
-    box-shadow: 0 0 0 3px rgba(46, 74, 107, 0.16);
+    box-shadow: 0 0 0 3px rgba(207, 218, 228, 0.3);
   }
 }
 
@@ -300,19 +466,35 @@ button {
   padding: 32px 24px 0;
 }
 
-/* The room behind the scene (§4.2 lowest-clutter): held still, kept well under the text, but
-   present enough to be somewhere. Drawn in depth planes (SceneBackdrop) which are given
-   separate opacities here so the far wall sits back and the near bench carries weight. A
-   vignette pulls the corners down and keeps the eye in the middle band where the reading is. */
+/* The room behind the scene. Unlike the old paper wash this is meant to be SEEN — it is a
+   lit set, not a texture — so it runs at full opacity and does its own value control: the
+   `jxeCrush` gradient inside SceneBackdrop pulls the middle band to near-black, which is what
+   keeps the architecture off the type. No CSS mask, because the crush is art-directed per
+   room rather than a uniform hole in the middle of the frame. */
 .stage-bg {
   position: absolute;
   inset: 0;
   z-index: 0;
-  opacity: 0.2;
   pointer-events: none;
-  /* Hold the room to the edges: the middle band, where the reading happens, stays clear. */
-  mask-image: radial-gradient(115% 78% at 50% 50%, transparent 34%, #000 78%);
-  -webkit-mask-image: radial-gradient(115% 78% at 50% 50%, transparent 34%, #000 78%);
+  /* The set is a SET — it is behind the actors, and it loses. At full strength the window
+     bank sat directly under the body copy at near-text brightness, which is unreadable no
+     matter how the palette is tuned. */
+  opacity: 0.5;
+}
+
+/* The reading scrim: a pool of shadow the text sits in, painted over the backdrop and under
+   the content (.stage-scroll is z-index 1). The `jxeCrush` gradient inside the SVG handles
+   value control WITHIN the art, but it can't know where the text column is — this can, and
+   it is what actually guarantees legibility. Without it, readability depends on whatever
+   the room happened to draw behind that paragraph. */
+.stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(78% 68% at 50% 46%, rgba(16, 19, 23, 0.94) 0%, rgba(16, 19, 23, 0.82) 46%, rgba(16, 19, 23, 0.28) 78%, transparent 100%);
 }
 .stage-bg svg {
   width: 100%;
@@ -320,54 +502,47 @@ button {
   display: block;
 }
 
-.stage-bg .bg-far {
-  opacity: 0.5;
-}
-.stage-bg .bg-mid {
-  opacity: 0.7;
-}
-.stage-bg .bg-near {
-  opacity: 0.85;
-}
-
-/* Depth without parallax cost: the planes drift a few pixels on scene entry and settle. */
+/* The whole set pushes in slightly on entry — a slow camera creep toward the room. Paired
+   with the hard black cut of .scene-veil, this reads as a cut to a new shot rather than a
+   page transition. */
 @media (prefers-reduced-motion: no-preference) {
-  .stage-bg .bg-far {
-    animation: plane-in 900ms var(--ease) both;
-  }
-  .stage-bg .bg-mid {
-    animation: plane-in 900ms var(--ease) 60ms both;
-  }
-  .stage-bg .bg-near {
-    animation: plane-in 900ms var(--ease) 120ms both;
+  .stage-bg svg {
+    animation: set-push 1400ms var(--ease) both;
   }
 }
 
-@keyframes plane-in {
+@keyframes set-push {
   from {
-    transform: translateY(10px);
+    transform: scale(1.06);
     opacity: 0;
   }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
 }
 
-/* A warm shaft of window light across the room — the one atmospheric flourish, kept faint
-   enough that it reads as light in the air rather than as a wash over the paper. */
+/* Haze in the beam: a faint warm diagonal sitting in front of the set, so the light reads as
+   travelling through air. Screened, so it can only ever lift values, never muddy them. */
 .stage::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: linear-gradient(104deg, transparent 22%, rgba(255, 251, 240, 0.5) 33%, transparent 46%);
+  mix-blend-mode: screen;
+  background: linear-gradient(104deg, transparent 22%, rgba(207, 218, 228, 0.045) 34%, transparent 52%);
 }
 
-/* Scene transition: a held frame of Paper Warm that fades out as the new scene mounts (§9.12).
-   Keyed on scene id in Shell, so it replays on every change. */
+/* Scene transition: a held frame of pure black that lifts as the new scene mounts. In a comic
+   the gutter between panels is what makes two images read as consecutive shots rather than one
+   continuous space — this is that gutter, in time instead of space. Keyed on scene id in
+   Shell, so it replays on every change. */
 .scene-veil {
   position: absolute;
   inset: 0;
   z-index: 2;
-  background: var(--paper);
+  background: #000;
   pointer-events: none;
   animation: veil-out 300ms var(--ease) forwards;
 }
@@ -435,7 +610,7 @@ button {
 .scene-head {
   margin-bottom: 24px;
   padding-bottom: 12px;
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 1px solid var(--edge);
 }
 
 .scene-head h2 {
@@ -602,7 +777,7 @@ button {
   border-width: 3px;
   border-radius: var(--r-card);
   font-size: 3rem;
-  box-shadow: 6px 6px 0 rgba(43, 36, 30, 0.14);
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.4);
 }
 
 /* The line itself: a card with a tail pointing back at whoever is speaking. */
@@ -610,9 +785,9 @@ button {
   position: relative;
   padding: 22px 24px;
   background: var(--paper);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
   border-radius: var(--r-card);
-  box-shadow: 5px 5px 0 rgba(43, 36, 30, 0.12);
+  box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.38);
   animation: rise 260ms var(--ease);
 }
 
@@ -723,7 +898,7 @@ button {
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--paper-2);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
   border-radius: var(--r-card);
   animation: rise 240ms var(--ease);
 }
@@ -830,7 +1005,7 @@ button {
   letter-spacing: 0.02em;
   color: var(--paper);
   background: var(--stone);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
   overflow: hidden;
 }
 
@@ -877,12 +1052,18 @@ button {
 
 /* Three tiers (§8.5). Title case, never all-caps (§7.9). Hover = outline shift + a flat 2px
    lift (§8.7) — a solid offset occlusion, never a blurred drop shadow (§2.12). */
+/* Controls read as raised planes catching a little light, not as outlined boxes. v2.0 gave
+   every button a 2px bone border, which at 30 call sites was the single loudest thing on
+   screen — a wall of near-white rectangles is the exact signature of an OS high-contrast
+   theme. Elevation now comes from the surface step plus a hairline top highlight; the
+   border only has to define the edge, not shout it. */
 .btn {
   min-height: 44px; /* touch target (§8.17) */
   padding: 10px 20px;
   border-radius: var(--r-card);
-  background: var(--paper);
-  border: 2px solid var(--ink);
+  background: linear-gradient(180deg, var(--paper-3) 0%, var(--paper-2) 100%);
+  border: 1px solid var(--edge);
+  box-shadow: inset 0 1px 0 rgba(223, 228, 234, 0.06);
   color: var(--ink);
   font-size: 0.95rem;
   font-weight: 700;
@@ -895,10 +1076,15 @@ button {
     color var(--t-state) var(--ease);
 }
 
+/* A secondary button brightens toward plain light rather than taking the accent — the blue stays
+   spent on primary and accusatory actions only, which is the whole reason it reads. */
 .btn:hover:not(:disabled) {
-  border-color: var(--hover);
-  transform: translateY(-2px);
-  box-shadow: 0 3px 0 rgba(43, 36, 30, 0.22);
+  border-color: var(--edge-lit);
+  color: var(--key-hot);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(223, 228, 234, 0.09),
+    0 3px 10px rgba(0, 0, 0, 0.34);
 }
 
 .btn:active:not(:disabled) {
@@ -916,13 +1102,13 @@ button {
 .btn--primary {
   background: var(--interactive);
   border-color: var(--interactive);
-  color: var(--paper);
+  color: var(--on-accent);
 }
 
 .btn--primary:hover:not(:disabled) {
   background: var(--hover);
   border-color: var(--hover);
-  color: var(--paper);
+  color: var(--on-accent);
 }
 
 .btn--ghost {
@@ -939,7 +1125,7 @@ button {
   box-shadow: none;
   transform: none;
   text-decoration-color: var(--hover);
-  color: var(--hover);
+  color: var(--accent-text);
 }
 
 .btn--flag[aria-pressed="true"] {
@@ -979,7 +1165,7 @@ button {
   padding: 16px;
   margin-bottom: 24px;
   background: var(--paper-shadow);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
   border-radius: var(--r-card);
 }
 
@@ -1024,7 +1210,7 @@ button {
   bottom: -11px;
   transform: translateX(-50%);
   padding: 3px 10px;
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
   border-radius: 999px;
   background: var(--paper);
   font-family: var(--doc);
@@ -1068,7 +1254,7 @@ button {
   margin: 0 0 16px;
   padding: 24px;
   background: var(--paper-shadow);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
   border-left: 6px solid var(--ink);
   border-radius: var(--r-card);
 }
@@ -1142,7 +1328,8 @@ button {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(43, 36, 30, 0.42);
+  background: rgba(4, 3, 2, 0.84);
+  backdrop-filter: blur(3px);
   animation: scrim-in 180ms var(--ease);
 }
 
@@ -1159,9 +1346,9 @@ button {
   overscroll-behavior: contain;
   padding: 24px;
   background: var(--paper);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
   border-radius: var(--r-card);
-  box-shadow: 8px 8px 0 rgba(43, 36, 30, 0.3);
+  box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.5);
   animation: board-in 220ms var(--ease);
 }
 
@@ -1207,7 +1394,7 @@ button {
   padding: 16px;
   text-align: left;
   background: var(--paper);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
   border-radius: var(--r-card);
   cursor: pointer;
   transition:
@@ -1219,7 +1406,7 @@ button {
 .exhibit:hover {
   border-color: var(--hover);
   transform: translateY(-2px);
-  box-shadow: 0 3px 0 rgba(43, 36, 30, 0.16);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.78);
 }
 
 .exhibit--active {
@@ -1257,7 +1444,7 @@ button {
   margin: 24px 0;
   padding: 20px 24px;
   background: var(--paper-shadow);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
   border-left: 6px solid var(--court-blue);
   border-radius: var(--r-card);
 }
@@ -1343,7 +1530,7 @@ button {
   padding: 18px 44px 18px 60px;
   text-align: left;
   background: var(--paper);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
   border-left: 4px solid var(--stone);
   border-radius: var(--r-card);
   font-size: 1.05rem;
@@ -1386,13 +1573,13 @@ button {
 .option:hover:not(:disabled) {
   border-left-color: var(--hover);
   transform: translateY(-2px);
-  box-shadow: 4px 4px 0 rgba(43, 36, 30, 0.16);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.78);
 }
 
 .option:hover:not(:disabled)::before {
   border-color: var(--hover);
   background: var(--hover);
-  color: var(--paper);
+  color: var(--on-accent);
 }
 
 /* The scale and ballot layouts put the label dead center; the number would fight it. */
@@ -1523,7 +1710,7 @@ button {
 .ledger {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
   border-radius: var(--r-card);
   overflow: hidden;
   background: var(--paper);
@@ -1536,7 +1723,7 @@ button {
   font-size: 0.72rem;
   letter-spacing: 0.06em;
   font-weight: 600;
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 1px solid var(--edge);
 }
 
 .ledger-head--guilt {
@@ -1546,7 +1733,7 @@ button {
 
 .ledger-head--doubt {
   color: var(--oak);
-  border-left: 2px solid var(--ink);
+  border-left: 1px solid var(--edge);
   border-bottom-color: var(--oak);
 }
 
@@ -1563,7 +1750,7 @@ button {
 }
 
 .ledger-cell--doubt {
-  border-left: 2px solid var(--ink);
+  border-left: 1px solid var(--edge);
   color: var(--ink);
 }
 
@@ -1579,7 +1766,7 @@ button {
   gap: 2px;
   margin: 24px 0;
   background: var(--ink);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
   border-radius: var(--r-card);
   overflow: hidden;
 }
@@ -1628,7 +1815,7 @@ button {
   gap: 12px;
   padding: 12px 16px;
   background: var(--paper);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
   border-left: 4px solid var(--stone);
   border-radius: var(--r-card);
 }
@@ -1683,7 +1870,7 @@ button {
   gap: 2px;
   margin: 24px 0;
   background: var(--ink);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
   border-radius: var(--r-card);
   overflow: hidden;
 }
@@ -1720,7 +1907,7 @@ button {
   gap: 12px 24px;
   margin: 24px 0;
   padding-top: 24px;
-  border-top: 2px solid var(--ink);
+  border-top: 1px solid var(--edge);
 }
 
 .report dt {
@@ -1750,21 +1937,21 @@ button {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   background: var(--paper);
-  border-left: 2px solid var(--ink);
+  border-left: 1px solid var(--edge);
   transform: translateX(100%);
   transition: transform var(--t-panel) var(--ease);
 }
 
 .dock--open {
   transform: translateX(0);
-  box-shadow: -4px 0 0 rgba(43, 36, 30, 0.18);
+  box-shadow: -4px 0 0 rgba(0, 0, 0, 0.42);
 }
 
 .dock-tabs {
   display: flex;
   align-items: stretch;
   background: var(--paper-shadow);
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 1px solid var(--edge);
 }
 
 .dock-tab {
@@ -1815,7 +2002,7 @@ button {
   padding: 0 16px;
   background: transparent;
   border: none;
-  border-left: 2px solid var(--ink);
+  border-left: 1px solid var(--edge);
   color: var(--ink-mid);
   font-size: 1rem;
   cursor: pointer;
@@ -1851,7 +2038,7 @@ button {
   padding: 16px;
   text-align: left;
   background: var(--paper);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
   border-left: 4px solid var(--stone);
   border-radius: var(--r-card);
   cursor: pointer;
@@ -1905,7 +2092,7 @@ button {
 .notes li {
   padding: 12px 14px;
   background: var(--paper);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
   border-left: 4px solid var(--success);
   border-radius: var(--r-card);
   font-size: 0.92rem;
@@ -1921,7 +2108,7 @@ button {
   padding: 0 0 0 6px;
   display: grid;
   gap: 14px;
-  border-left: 2px solid var(--ink);
+  border-left: 1px solid var(--edge);
 }
 
 .tl {
@@ -1940,7 +2127,7 @@ button {
   height: 9px;
   border-radius: 999px;
   background: var(--ink);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
 }
 
 /* Contested / player-inferred placements read as an unfilled marker. */
@@ -2123,7 +2310,6 @@ button {
   animation: jxe-fade var(--t-panel) var(--ease) both;
 }
 
-.title,
 .sheet-screen {
   height: 100dvh;
   overflow-y: auto;
@@ -2131,33 +2317,85 @@ button {
   place-items: center;
   padding: 40px 24px;
   background:
-    radial-gradient(1100px 560px at 72% -14%, #faf6ec 0%, transparent 70%),
+    radial-gradient(1100px 560px at 18% -14%, rgba(207, 218, 228, 0.1) 0%, transparent 68%),
     var(--paper);
 }
 
+/* THE TITLE SCREEN IS ONE PICTURE.
+   It used to be a centered column: wordmark, then a boxed illustration with visible edges,
+   then a menu below it on empty ground — three stacked objects that happened to share a
+   page. Now the courtroom is the full viewport and everything else sits inside it, so the
+   first thing you see is a room you are about to be seated in rather than a product page
+   with a screenshot on it. The art is the layout; the menu is staged on top of it. */
 .title {
   position: relative;
-  grid-auto-rows: min-content;
-  gap: 8px;
+  height: 100dvh;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  padding: 40px 24px;
   text-align: center;
+  background: var(--paper);
 }
 
 /* The same shaft of window light that falls across the stage, so the menu and the courtroom
-   read as one room rather than two products. */
+   read as one room rather than two products.
+
+   This was a 0.6-alpha near-white band, which did not read as a light shaft at all — it
+   read as a smeared thumbprint down the left of the title screen, and it was warm cream
+   on a cold palette besides. A real shaft is faint, cold, and wide. */
 .title::before {
   content: "";
   position: absolute;
   inset: 0;
+  z-index: 1; /* above the full-bleed art, below the scrim and the menu */
   pointer-events: none;
-  background: linear-gradient(104deg, transparent 20%, rgba(255, 251, 240, 0.6) 34%, transparent 50%);
+  background: linear-gradient(
+    104deg,
+    transparent 14%,
+    rgba(207, 218, 228, 0.05) 32%,
+    rgba(207, 218, 228, 0.07) 40%,
+    transparent 62%
+  );
 }
 
-.title-stage {
+/* Full-bleed: cover the viewport, crop rather than letterbox, and sit under everything.
+   The extra height plus the downward offset drops the room in the frame — the horizon and
+   the window bank belong below the wordmark, not jammed against the top edge. */
+.title-art {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 6vh;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+/* The scrim that makes the menu legible over the room. Darkest down the centre column where
+   the type actually lands, lifting at the edges so the architecture still reads — the same
+   principle as the stage's reading scrim, and the reason the buttons don't need a panel
+   behind them to be readable. */
+.title-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 75% at 50% 52%, rgba(16, 19, 23, 0.9) 0%, rgba(16, 19, 23, 0.72) 45%, rgba(16, 19, 23, 0.25) 80%, transparent 100%),
+    linear-gradient(180deg, rgba(16, 19, 23, 0.55) 0%, transparent 22%, transparent 74%, rgba(16, 19, 23, 0.7) 100%);
+}
+
+.title-content {
   position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: min(760px, 100%);
+  gap: 8px;
+  width: min(420px, 100%);
 }
 
 /* The wordmark sits above the illustration's reserved negative space (§2.6). Display level,
@@ -2192,25 +2430,29 @@ button {
   color: var(--court-blue);
 }
 
-.title-art {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
 .menu {
   display: flex;
   flex-direction: column;
   gap: 12px;
   width: min(360px, 100%);
-  margin: 8px 0 0;
+  margin: 22px 0 0;
 }
 
+/* Sitting on artwork rather than on flat ground, the buttons need to hold their own edge:
+   a heavier fill and a real drop shadow so they read as objects in front of the room. */
 .menu-btn {
   width: 100%;
   justify-content: center;
   min-height: 52px;
   font-size: 1.05rem;
+  backdrop-filter: blur(3px);
+  box-shadow:
+    inset 0 1px 0 rgba(223, 228, 234, 0.08),
+    0 6px 18px rgba(0, 0, 0, 0.55);
+}
+
+.menu-btn.btn--primary {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
 }
 .menu-btn.btn--ghost {
   min-height: 44px;
@@ -2228,7 +2470,7 @@ button {
 .sheet {
   width: min(520px, 100%);
   background: var(--paper-shadow);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
   border-radius: var(--r-card);
   padding: 32px;
 }
@@ -2333,7 +2575,7 @@ button {
   height: 44px;
   border-radius: var(--r-card);
   background: var(--paper);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--edge);
   color: var(--ink);
 }
 .howto-icon svg {
@@ -2470,151 +2712,6 @@ button {
   margin-top: 0;
 }
 
-/* ---------------------------------------------------------------- opening cutscene
-
-   A held establishing shot (§9.12) with narrative titles fading in over it. Motion is slow fades
-   only — no camera move, no bounce (§9.14). */
-
-.cutscene {
-  position: relative;
-  height: 100dvh;
-  overflow: hidden;
-  background: #2e3b4a;
-  display: grid;
-}
-
-.cutscene-art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  animation: jxe-fade 800ms var(--ease) both;
-}
-
-/* A soft darkening at the base so the titles stay legible over the skyline. */
-.cutscene-scrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(transparent 40%, rgba(43, 36, 30, 0.72));
-  pointer-events: none;
-}
-
-.cutscene-body {
-  position: relative;
-  align-self: end;
-  width: min(760px, 92vw);
-  margin: 0 auto;
-  padding: 0 24px 8vh;
-  text-align: center;
-}
-
-.cutscene-kicker {
-  margin: 0 0 20px;
-  font-family: var(--doc);
-  font-size: 0.8rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: #e4dbc9;
-  animation: jxe-fade 1000ms var(--ease) both;
-}
-
-.cutscene-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-height: 8.5rem;
-}
-
-.cutscene-line {
-  margin: 0;
-  font-size: clamp(1.05rem, 2.4vw, 1.4rem);
-  line-height: 1.4;
-  color: #f4eee2;
-  opacity: 0;
-  animation: cutscene-line 1200ms var(--ease) forwards;
-}
-@keyframes cutscene-line {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.cutscene-actions {
-  display: flex;
-  gap: 12px;
-  justify-content: center;
-  align-items: center;
-  margin-top: 32px;
-  opacity: 0;
-  animation: jxe-fade 800ms var(--ease) 6.4s forwards;
-}
-.cutscene-skip {
-  color: #e4dbc9;
-  text-decoration-color: #9c9488;
-}
-.cutscene-skip:hover:not(:disabled) {
-  color: #fff6e8;
-}
-
-/* WNDR skyline motion: the rooftop beacon pulses, windows flicker on, stars twinkle faintly. */
-.wndr-beacon {
-  animation: beacon 2.4s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-@keyframes beacon {
-  0%,
-  100% {
-    opacity: 0.35;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-.wndr-win {
-  opacity: 0;
-  animation: window-on 500ms var(--ease) forwards;
-}
-.wndr-win--on {
-  opacity: 0;
-}
-@keyframes window-on {
-  to {
-    opacity: 1;
-  }
-}
-
-.wndr-studio {
-  animation: studio-glow 4s ease-in-out infinite;
-}
-@keyframes studio-glow {
-  0%,
-  100% {
-    opacity: 0.85;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-.wndr-star {
-  animation: twinkle 3s ease-in-out infinite;
-}
-@keyframes twinkle {
-  0%,
-  100% {
-    opacity: 0.3;
-  }
-  50% {
-    opacity: 0.8;
-  }
-}
 
 /* ---------------------------------------------------------------- living portraits
 
@@ -2662,15 +2759,536 @@ button {
     animation: none !important;
     transition: none !important;
   }
-  /* Elements that fade in FROM zero must not stay invisible once their animation is removed. */
-  .cutscene-line,
-  .cutscene-actions,
-  .wndr-win,
-  .wndr-win--on {
-    opacity: 1 !important;
-  }
   /* Eyelids stay collapsed (eyes open) rather than mid-blink. */
   .av-blink {
     transform: scaleY(0) !important;
   }
+}
+
+/* ---------------------------------------------------------------- cutscene (in-case)
+
+   The directed beats between acts. This is the one place the game deliberately takes the
+   camera away from the player, so it breaks every layout rule the scenes follow: it fills
+   the stage edge to edge, ignores the reading measure, and puts the type over the art rather
+   than beside it. The letterbox bars are NOT drawn here — they belong to the Atmosphere
+   layer and are triggered by body[data-cinema="on"], so they sit above every other layer. */
+
+.cut {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  overflow: hidden;
+  background: #000;
+  user-select: none;
+}
+
+.cut-frame {
+  position: absolute;
+  inset: 0;
+}
+
+.shot-art {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* The camera creep. Slow, linear, and never resolving — it must not look like an ease-out
+   settling into place, because a shot that settles reads as finished. Restarted on each cut
+   by the key on .cut-frame. */
+@media (prefers-reduced-motion: no-preference) {
+  .shot-art {
+    animation: shot-push 7s linear both;
+  }
+}
+
+@keyframes shot-push {
+  from { transform: scale(1.02); }
+  to { transform: scale(1.13); }
+}
+
+/* The dialogue plate: a hard black band across the lower third, edged in key light. Sits
+   above the bottom letterbox bar's eventual position so the two never collide. */
+.cut-plate {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: clamp(48px, 12vh, 108px);
+  padding: 24px clamp(24px, 7vw, 96px) 28px;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.62) 20%, rgba(0, 0, 0, 0.96));
+  animation: cut-plate-in 420ms var(--ease) both;
+}
+
+@keyframes cut-plate-in {
+  from { opacity: 0; transform: translateY(14px); }
+}
+
+.cut-speaker {
+  margin: 0 0 6px;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.cut-speaker-name {
+  font-family: var(--doc);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--key);
+}
+
+.cut-speaker-role {
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  color: var(--ink-mid);
+}
+
+/* Brighter than body copy on purpose. This is the one place type sits directly on full-bleed
+   art rather than on a UI surface, and it is read once, at speed, while the frame moves —
+   `--ink` is tuned for long-form reading on a flat panel and comes up short here. */
+.cut-line {
+  margin: 0;
+  max-width: 44rem;
+  font-size: clamp(1.15rem, 2.4vw, 1.65rem);
+  line-height: 1.4;
+  color: #f4f7fa;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  min-height: 2.8em; /* reserve the line box so typing cannot reflow the plate */
+}
+
+/* Narration reads as the book's own voice rather than a character's: centered, italic,
+   letterspaced, no speaker plate above it. It is set apart by STYLE, not by being dimmer —
+   it was on `--ink-mid`, which made the game's own narration the hardest text to read. */
+.cut-plate--caption .cut-line {
+  max-width: 52rem;
+  margin: 0 auto;
+  text-align: center;
+  font-style: italic;
+  letter-spacing: 0.03em;
+  color: #e8edf3;
+}
+
+.cut-caret {
+  display: inline-block;
+  width: 0.55em;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: -0.16em;
+  background: var(--key);
+  animation: cut-caret-blink 900ms steps(2) infinite;
+}
+
+@keyframes cut-caret-blink {
+  50% { opacity: 0; }
+}
+
+.cut-hud {
+  position: absolute;
+  left: clamp(24px, 7vw, 96px);
+  right: clamp(24px, 7vw, 96px);
+  bottom: clamp(16px, 4vh, 40px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.cut-dots {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cut-dot {
+  width: 22px;
+  height: 3px;
+  background: var(--stone);
+  opacity: 0.4;
+  transition: opacity var(--t-state) var(--ease), background var(--t-state) var(--ease);
+}
+
+.cut-dot--past { opacity: 0.7; }
+
+.cut-dot--here {
+  background: var(--key);
+  opacity: 1;
+}
+
+.cut-skip {
+  font-size: 0.78rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* ---------------------------------------------------------------- the case board
+
+   The corkboard between court sessions. This is the one surface in the game that is a PLACE
+   rather than a document: pins sit at absolute positions, tilted, with real string between
+   them. Everything here leans on that physicality, because the board's job is to make the
+   player feel like they are standing in front of the case rather than reading it. */
+
+.board-wall {
+  position: relative;
+  height: clamp(260px, 38vh, 420px);
+  margin: 0 0 28px;
+  border-radius: var(--r-card);
+  overflow: hidden;
+  background:
+    /* the cork itself: a dark warm surface, lit from the upper left like everything else */
+    radial-gradient(120% 100% at 12% -10%, rgba(207, 218, 228, 0.14), transparent 60%),
+    repeating-linear-gradient(46deg, #1e242a 0 3px, #262b31 3px 6px);
+  box-shadow:
+    inset 0 0 0 3px #2a3138,
+    inset 0 30px 60px rgba(0, 0, 0, 0.38),
+    0 18px 40px rgba(0, 0, 0, 0.34);
+}
+
+/* String is drawn in a non-uniform 0-100 box so pins keep their percentage positions at any
+   aspect ratio. vector-effect keeps the stroke from being scaled into a wedge by that. */
+.board-string {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.board-string line {
+  stroke: var(--warning);
+  stroke-width: 2;
+  opacity: 0.75;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+  animation: string-draw 600ms var(--ease) both;
+}
+
+@keyframes string-draw {
+  from { opacity: 0; }
+}
+
+.pin {
+  position: absolute;
+  z-index: 2;
+  width: clamp(78px, 9vw, 108px);
+  margin: 0;
+  padding: 6px 6px 8px;
+  background: var(--paper-3);
+  border: 1px solid #2a3138;
+  transform: rotate(var(--tilt));
+  box-shadow: 4px 6px 0 rgba(0, 0, 0, 0.36);
+  transition: transform var(--t-state) var(--ease), box-shadow var(--t-state) var(--ease);
+}
+
+.pin:hover {
+  transform: rotate(0deg) scale(1.06);
+  box-shadow: 6px 9px 0 rgba(0, 0, 0, 0.38);
+  z-index: 3;
+}
+
+/* The tack: a lit dome with its own tiny cast shadow, which is what makes the card read as
+   pinned TO something rather than floating on it. */
+.pin-tack {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  translate: -50% 0;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, var(--key-hot), var(--warning) 70%);
+  box-shadow: 1px 2px 0 rgba(0, 0, 0, 0.42);
+}
+
+.pin-art {
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--paper-shadow);
+}
+
+.pin-art svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.pin-name {
+  margin: 6px 0 0;
+  font-family: var(--doc);
+  font-size: 0.6rem;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-mid);
+}
+
+.board-empty {
+  margin: 0;
+  padding: 24px;
+  font-style: italic;
+  color: var(--stone);
+}
+
+/* --- leads --- */
+
+.leads {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+}
+
+.lead {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  padding: 15px 18px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--ink);
+  background: var(--paper-2);
+  /* Hard corners: a lead is a piece of evidence-work, not a piece of chrome. */
+  border: 1px solid #2a3138;
+  border-left: 4px solid var(--key);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.38);
+  transition:
+    transform var(--t-state) var(--ease),
+    box-shadow var(--t-state) var(--ease),
+    background var(--t-state) var(--ease);
+}
+
+.lead:hover {
+  background: var(--paper-3);
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0 rgba(0, 0, 0, 0.4);
+}
+
+.lead-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 1.02rem;
+}
+
+.lead-req {
+  font-family: var(--doc);
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  padding: 2px 7px;
+  color: var(--paper);
+  background: var(--warning);
+}
+
+.lead-note {
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: var(--ink-mid);
+}
+
+.leads--spent .lead-done {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 9px 14px;
+  font-size: 0.88rem;
+  color: var(--stone);
+  text-decoration: line-through;
+  text-decoration-color: var(--key-dim);
+  background: rgba(0, 0, 0, 0.3);
+  border-left: 4px solid var(--key-dim);
+}
+
+.lead-done-mark {
+  color: var(--success);
+  text-decoration: none;
+}
+
+/* ---------------------------------------------------------------- the fuse (live testimony)
+
+   The objection window, rendered as a bar that empties. It is deliberately the loudest thing
+   on the cross-examination screen after the statement itself, because the entire tension of
+   the scene depends on the player never losing track of it. */
+
+.fuse {
+  position: relative;
+  height: 30px;
+  margin: 0 0 22px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid #2a3138;
+  border-left: 4px solid var(--key);
+}
+
+/* scaleX from the left, so the bar drains toward the origin rather than shrinking centrally.
+   transform-only, so the clock never triggers layout on any frame. */
+.fuse-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--key-dim), var(--court-blue-light));
+  will-change: transform;
+}
+
+.fuse-label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-family: var(--doc);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  color: var(--ink);
+  text-shadow: 0 1px 3px #000;
+}
+
+/* Held: the clock is stopped because the player has committed to an action. The bar goes
+   cool and stops pulsing — a visible promise that they are not being timed right now. */
+.fuse--held .fuse-fill {
+  background: linear-gradient(90deg, #2b3a46, var(--court-blue));
+}
+
+.fuse--spent .fuse-fill { background: none; }
+.fuse--spent { border-left-color: var(--stone); }
+
+.fuse--urgent { border-left-color: var(--warning); }
+
+.fuse--urgent .fuse-fill {
+  background: linear-gradient(90deg, #5c3a35, var(--warning));
+  animation: fuse-pulse 340ms steps(2) infinite;
+}
+
+@keyframes fuse-pulse {
+  50% { opacity: 0.62; }
+}
+
+/* The whole scene reacts as the window closes: a red rim creeps in from the frame edge. This
+   is peripheral-vision pressure — readable without ever looking away from the statement. */
+.scene--urgent::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  box-shadow: inset 0 0 90px 12px rgba(217, 96, 58, 0.42);
+  animation: urgent-breathe 700ms ease-in-out infinite alternate;
+  /* Opacity-only breathing on a promoted layer: a 90px blurred inset shadow is expensive to
+     repaint, and this one covers the viewport for the last third of every objection window. */
+  will-change: opacity;
+}
+
+@keyframes urgent-breathe {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+
+/* Impact frames on a catch and on a whiff. One beat, no easing — a comic hit, not a fade. */
+.scene--flash-hit::before,
+.scene--flash-miss::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  animation: impact 700ms steps(4) forwards;
+}
+
+.scene--flash-hit::before { background: rgba(94, 158, 203, 0.28); }
+.scene--flash-miss::before { background: rgba(182, 116, 106, 0.26); }
+
+@keyframes impact {
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fuse--urgent .fuse-fill,
+  .scene--urgent::after,
+  .scene--flash-hit::before,
+  .scene--flash-miss::before {
+    animation: none;
+  }
+  .scene--flash-hit::before,
+  .scene--flash-miss::before { display: none; }
+}
+
+/* A line that ran out the clock: greyed and struck, visibly closed rather than merely past. */
+.statement--stood {
+  opacity: 0.62;
+  border-left-color: var(--stone);
+}
+
+.statement--stood p {
+  text-decoration: line-through;
+  text-decoration-color: rgba(217, 96, 58, 0.55);
+  text-decoration-thickness: 2px;
+}
+
+.streak {
+  margin-left: 12px;
+  padding: 2px 9px;
+  font-family: var(--doc);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #1b1e22;
+  background: var(--key);
+}
+
+/* Objection is the accusatory act, so it takes the one saturated color in the game. In a
+   frame where literally nothing else is a color, this button does not need to be big. */
+.btn--object {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--on-accent);
+  background: var(--interactive);
+  border-color: var(--hover);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.btn--object:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--on-accent);
+}
+
+.btn-key {
+  padding: 1px 6px;
+  font-family: var(--doc);
+  font-size: 0.62rem;
+  line-height: 1.5;
+  color: var(--on-accent);
+  background: rgba(0, 0, 0, 0.28);
+  border-radius: 2px;
+}
+
+/* The freeze-frame behind the exhibit picker: harder and colder than an ordinary modal
+   scrim, because the room is supposed to have stopped rather than dimmed. */
+.board-scrim--freeze {
+  background: rgba(2, 2, 2, 0.9);
+  animation: freeze-in 140ms steps(3) both;
+}
+
+@keyframes freeze-in {
+  from { opacity: 0; }
+}
+
+.board-objection {
+  display: block;
+  margin-bottom: 6px;
+  font-family: var(--doc);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.34em;
+  color: var(--warning);
 }

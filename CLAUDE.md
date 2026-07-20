@@ -17,22 +17,50 @@ exist — don't suggest or invoke them. If tests become warranted, the docs call
 tests around the reducer (`PRESENT_EVIDENCE`) and scoring; adding a runner (e.g. Vitest) is
 a deliberate new dependency, not an assumed one.
 
-## Project state: scaffold, not implementation
+## Project state: implemented and playable
 
-This is a **greenfield scaffold**. Read the `src/` tree before assuming anything exists.
+This is **no longer a scaffold** — the whole game is on disk and plays end to end. `src/types/`,
+`src/store/`, `src/engine/`, `src/components/`, and `src/content/` all exist and are populated.
+Read the `src/` tree before assuming otherwise.
 
-What actually exists: `src/main.tsx` (where `App()` returns `null`), an empty
-`src/styles.css`, `src/env.d.ts`, and `src/lib/workerClient.ts`.
+The one full case is `src/content/cases/brooks.ts` (~2.4k lines, 58 scenes) — treat it as
+content, not code, and preserve authored dialogue when restructuring.
 
-What does **not** exist yet, despite being described in detail in `docs/`:
-`src/types/`, `src/store/`, `src/engine/`, `src/components/`, `src/content/`, `src/audio/`,
-the `worker/` directory, and `.github/workflows/deploy.yml`.
+Still absent: `src/audio/` and `.github/workflows/deploy.yml`.
 
-The `docs/` are a **plan**, not a description of code on disk. Treat every path they mention
-as a target to create, not a file to import. (`README.md` and `docs/` are also still
-untracked in git.)
+## The docs are a plan, and parts of them are now stale
 
-## The docs are the source of truth for design
+`docs/` describes the original build plan. It is still the best statement of *intent*, but it
+predates the noir overhaul and no longer matches the code in two places:
+
+- **`GameState` has grown past `docs/DATA_MODEL.md` §2.** See the comment block in
+  `src/types/state.ts` listing the fields the doc has no home for (`leadsTaken`,
+  `missedStatements`, `statementIndex`, `choices`, …). The type is the contract; the doc trails it.
+- **Two scene types are newer than the docs**: `cutscene` and `case_board`.
+
+## The visual system is noir, and it supersedes the Art Bible
+
+`src/styles.css` v2.0 is a **noir graphic novel** system: near-black warm ground, a single
+amber key light (`--key`), bone linework, halftone + film grain + vignette over everything.
+
+Older components still carry `§`-numbered comments citing the previous flat-vector Art Bible
+("editorial illustration on warm paper", lowest-clutter mandate, no cast shadows). **Those
+citations are historical.** Where a §-rule contradicts the noir system, the noir system wins —
+but read the rule before overriding it, because several encode real design intent that was
+deliberately kept (no figure is ever verdict-coded by color or rendering; semantic color is
+reserved for the player's own actions; the accused is drawn as unfilled negative space).
+
+Two structural facts worth knowing before editing style:
+
+- **All color resolves through the `:root` custom properties.** The token *names* were kept
+  through the noir flip specifically so the whole app re-skins from one block. `--paper` means
+  "the ground" and `--ink` means "the mark on it" — in noir the ground is dark and the mark is
+  light, but their roles are unchanged. Don't hardcode hexes at call sites.
+- **`components/art/Atmosphere.tsx` is mounted once at the App root** and owns the halftone,
+  grain, key light, and letterbox bars. The letterbox is driven by `body[data-cinema="on"]`;
+  anything that sets it must clear it on unmount.
+
+## Reference docs
 
 Do not re-derive or duplicate these — read them:
 
