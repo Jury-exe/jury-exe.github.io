@@ -120,6 +120,8 @@ export type Effect =
   | { kind: "goToScene"; sceneId: string };
 
 export type Scene =
+  | CutsceneScene
+  | CaseBoardScene
   | CourtroomScene
   | EvidenceReviewScene
   | CrossExaminationScene
@@ -148,6 +150,71 @@ export interface DialogueLine {
   text: string;
   /** Renders as stage direction rather than speech. */
   action?: boolean;
+}
+
+/**
+ * A directed, non-interactive beat: the game takes the camera away from the player for a few
+ * shots. Used at act breaks — the arrest, the recess, the walk to the jury room.
+ *
+ * A shot is one composed frame plus one line. The `frame` names a staged composition the
+ * renderer knows how to draw (see components/art/CutsceneFrame.tsx); content never specifies
+ * geometry, only which shot it wants, so the art can be redrawn without touching any case.
+ */
+export type CutsceneFrameId =
+  | "gavel" // hard cut to the gavel coming down — the act-break punctuation
+  | "street" // exterior, rain, streetlight
+  | "door" // a door at the end of a lit corridor
+  | "figure" // a lone staged silhouette, lit from behind
+  | "exhibit" // an object under a hard interrogation lamp
+  | "clock" // time passing
+  | "room"; // the empty courtroom, held
+
+export interface CutsceneShot {
+  id: string;
+  frame: CutsceneFrameId;
+  /** A cast id to stage in the frame. Renders as a silhouette — never a rendered face. */
+  speakerId?: string;
+  text: string;
+  /** Renders as a narration card rather than as spoken dialogue. */
+  caption?: boolean;
+}
+
+export interface CutsceneScene extends SceneBase {
+  type: "cutscene";
+  shots: CutsceneShot[];
+  onEnter?: Effect[];
+}
+
+/**
+ * The investigation hub: the corkboard the juror keeps between court sessions. Rather than
+ * being marched down a linear scene chain, the player picks which lead to pursue from a set
+ * of leads — each of which hands off to an ordinary scene elsewhere in the case.
+ *
+ * `leads` are gated by flags and by how many sessions the player has left, so the board is a
+ * real choice about what NOT to look at. A lead marked `required` must be taken before the
+ * board will release the player to `next`.
+ */
+export interface BoardLead {
+  id: string;
+  label: string;
+  /** The pin's one-line hook, shown under the label. */
+  note: string;
+  /** The scene this lead opens. Must exist in the case. */
+  sceneId: string;
+  /** Only offered once this flag is set. Omit for always-available. */
+  requiresFlag?: string;
+  /** The board will not release the player until every required lead is spent. */
+  required?: boolean;
+  /** Evidence ids to draw string between when this lead is done — the board's payoff. */
+  connects?: string[];
+}
+
+export interface CaseBoardScene extends SceneBase {
+  type: "case_board";
+  prompt: string;
+  leads: BoardLead[];
+  /** How many leads the player may pursue before the board releases them. */
+  sessions: number;
 }
 
 export interface CourtroomScene extends SceneBase {

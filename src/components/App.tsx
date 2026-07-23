@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { CaseFile } from "../types/case";
 import { GameProvider } from "../store/GameContext";
+import { Atmosphere } from "./art/Atmosphere";
 import { Credits } from "./Credits";
 import { HowToPlay } from "./HowToPlay";
-import { OpeningCutscene } from "./OpeningCutscene";
 import { Shell } from "./Shell";
 import { TitleScreen } from "./TitleScreen";
 
@@ -13,7 +13,10 @@ import { TitleScreen } from "./TitleScreen";
  * any case — one step darker than the in-fiction UI, per the bible's menu rule (§8.6) — so
  * they live here in app state rather than as scenes in the content. The reducer is untouched.
  */
-type Screen = "title" | "intro" | "playing" | "credits" | "howto";
+// There is no separate "intro" screen. The cold open is the case's own first scene
+// (`scene_cut_open` in brooks.ts), so Begin goes straight into the run — the standalone
+// OpeningCutscene said the same thing a second time over a different backdrop.
+type Screen = "title" | "playing" | "credits" | "howto";
 
 /** Lets any component inside a run (the top bar, the debrief) return to the menu without
  *  threading a callback through every scene. */
@@ -37,26 +40,37 @@ export function App({ caseFile }: { caseFile: CaseFile }) {
 
   const nav = useMemo(() => ({ returnToMenu }), [returnToMenu]);
 
-  if (screen === "playing") {
-    return (
-      <ShellNavContext.Provider value={nav}>
-        <GameProvider key={runKey} caseFile={caseFile}>
-          <Shell />
-        </GameProvider>
-      </ShellNavContext.Provider>
-    );
-  }
+  // The screen is chosen first and the atmosphere is wrapped around it, so the halftone,
+  // grain, and letterbox are one continuous layer across every screen boundary — the texture
+  // must not blink out when the player leaves the title for the trial.
+  const content = () => {
+    if (screen === "playing") {
+      return (
+        <ShellNavContext.Provider value={nav}>
+          <GameProvider key={runKey} caseFile={caseFile}>
+            <Shell />
+          </GameProvider>
+        </ShellNavContext.Provider>
+      );
+    }
 
-  if (screen === "intro") return <OpeningCutscene onEnter={() => setScreen("playing")} />;
-  if (screen === "credits") return <Credits onBack={() => setScreen("title")} />;
-  if (screen === "howto") return <HowToPlay onBack={() => setScreen("title")} />;
+    if (screen === "credits") return <Credits onBack={() => setScreen("title")} />;
+    if (screen === "howto") return <HowToPlay onBack={() => setScreen("title")} />;
+
+    return (
+      <TitleScreen
+        caseFile={caseFile}
+        onBegin={() => setScreen("playing")}
+        onHowTo={() => setScreen("howto")}
+        onCredits={() => setScreen("credits")}
+      />
+    );
+  };
 
   return (
-    <TitleScreen
-      caseFile={caseFile}
-      onBegin={() => setScreen("intro")}
-      onHowTo={() => setScreen("howto")}
-      onCredits={() => setScreen("credits")}
-    />
+    <>
+      {content()}
+      <Atmosphere />
+    </>
   );
 }

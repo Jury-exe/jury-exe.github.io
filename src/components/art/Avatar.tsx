@@ -45,8 +45,22 @@ export interface FaceConfig {
   jabot?: boolean;
 }
 
-const C = { stroke: "var(--ink)", strokeWidth: 4, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-const D = { stroke: "var(--ink)", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+/**
+ * Linework, deliberately NOT `--ink`.
+ *
+ * The bible's two weights (4px contour / 2px detail) were specified for a large editorial
+ * illustration. On a 100-unit viewBox rendered at 40–120px those weights are proportionally
+ * enormous — the portrait ends up ringed in hard line and the face disappears behind its own
+ * outline. Two levers matter and both had to move: WEIGHT (now 2 / 1.1) and CONTRAST against
+ * the fills it borders. A line only has to separate two shapes; the moment it is brighter
+ * than the shapes themselves it stops describing the form and starts being the form.
+ *
+ * These are also drawn with a slight transparency rather than at full opacity, which is what
+ * softens the joins at small sizes — a hairline at 80% reads as drawn, at 100% as stamped.
+ */
+const LINE = "#8b96a4";
+const C = { stroke: LINE, strokeWidth: 2, strokeOpacity: 0.85, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+const D = { stroke: LINE, strokeWidth: 1.1, strokeOpacity: 0.75, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
 
 const MOUTH_W = { narrow: 5, mid: 7, wide: 10 } as const;
 
@@ -122,7 +136,12 @@ export function Avatar({ config, className, idle = 0 }: { config: FaceConfig; cl
 
   return (
     <svg viewBox="0 0 100 100" className={className} role="img" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
-      {/* neutral paper backdrop — never an accent field (§5.8). Stays put so breathing can't gap it. */}
+      {/* FLAT BACKDROP, NO LIGHTING PASS.
+          These render at 40–120px. At that size the noir treatment that works on a full-bleed
+          backdrop actively destroys them: a half-face shadow gradient plus a halftone screen
+          eats most of the face, and every portrait ends up reading as the same dark smudge.
+          Legibility of the icon beats atmosphere on the icon — the room around it is carrying
+          the mood already. One flat panel, full-value linework, nothing over the top. */}
       <rect x="0" y="0" width="100" height="100" fill="var(--paper-2)" />
 
       <g className="av-body" style={timing}>
@@ -132,7 +151,7 @@ export function Avatar({ config, className, idle = 0 }: { config: FaceConfig; cl
         <path d={shoulders} fill={wear} {...C} />
         <path d="M42 76 L50 86 L58 76" fill="none" {...D} />
         {config.tie && !config.jabot && <path d="M50 82 L45 88 L50 100 L55 88 Z" fill={config.tie} {...D} />}
-        {config.jabot && <path d="M44 76 L44 96 L50 100 L56 96 L56 76 Z" fill="var(--paper)" {...D} />}
+        {config.jabot && <path d="M44 76 L44 96 L50 100 L56 96 L56 76 Z" fill="#cdd5dd" {...D} />}
         {config.badge && <rect x={config.broad ? 22 : 28} y="86" width="9" height="8" rx="1.5" fill={config.badge} {...D} />}
 
         {/* neck + head */}
@@ -147,11 +166,14 @@ export function Avatar({ config, className, idle = 0 }: { config: FaceConfig; cl
 
         {/* eyes — fixed almond shape, iris a flat circle; no squint/wide "tell" (§3.5, §3.6).
             Kept small and level for the composed, editorial register (§1.2), never wide/round. */}
+        {/* Sclera is bone, not white: at this size two #eef3f8 dots on a dark panel were the
+            brightest pixels in the whole portrait and pulled the eye straight to them. The
+            pupil carries the darkest value instead, which is what actually reads as a gaze. */}
         <g>
-          <ellipse cx="41.5" cy="48" rx="3.6" ry="2.2" fill="#f6efe1" {...D} />
-          <ellipse cx="58.5" cy="48" rx="3.6" ry="2.2" fill="#f6efe1" {...D} />
-          <circle cx="41.5" cy="48" r="1.6" fill="var(--ink)" />
-          <circle cx="58.5" cy="48" r="1.6" fill="var(--ink)" />
+          <ellipse cx="41.5" cy="48" rx="3.6" ry="2.2" fill="#c3ccd6" {...D} />
+          <ellipse cx="58.5" cy="48" rx="3.6" ry="2.2" fill="#c3ccd6" {...D} />
+          <circle cx="41.5" cy="48" r="1.6" fill="#1b1e22" />
+          <circle cx="58.5" cy="48" r="1.6" fill="#1b1e22" />
         </g>
 
         {/* eyelids — flat skin shapes collapsed to nothing at rest; a quick blink drops them (§9.5) */}
@@ -177,8 +199,9 @@ export function Avatar({ config, className, idle = 0 }: { config: FaceConfig; cl
         )}
 
         {/* mouth — one rounded line, width a personality dial (§3.8) */}
-        <path d={`M${50 - mw} 61 Q 50 63.5 ${50 + mw} 61`} fill="none" stroke="var(--ink)" strokeWidth="2.4" strokeLinecap="round" />
+        <path d={`M${50 - mw} 61 Q 50 63.5 ${50 + mw} 61`} fill="none" stroke={LINE} strokeWidth="1.4" strokeOpacity="0.85" strokeLinecap="round" />
       </g>
+
     </svg>
   );
 }

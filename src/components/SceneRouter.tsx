@@ -2,8 +2,10 @@ import { currentScene } from "../engine/sceneMachine";
 import { useGame } from "../store/GameContext";
 import { BalanceScene } from "./scenes/BalanceScene";
 import { ChoiceScene } from "./scenes/ChoiceScene";
+import { CaseBoard } from "./scenes/CaseBoard";
 import { CourtroomScene } from "./scenes/CourtroomScene";
 import { CrossExamination } from "./scenes/CrossExamination";
+import { Cutscene } from "./scenes/Cutscene";
 import { Dashboard } from "./scenes/Dashboard";
 import { Deliberation } from "./scenes/Deliberation";
 import { EvidenceReviewScene } from "./scenes/EvidenceReviewScene";
@@ -32,6 +34,10 @@ export function SceneRouter() {
   // Keyed on the scene id so every scene remounts with fresh local state — a half-read
   // transcript must never leak its cursor into the next witness.
   switch (scene.type) {
+    case "cutscene":
+      return <Cutscene key={scene.id} scene={scene} />;
+    case "case_board":
+      return <CaseBoard key={scene.id} scene={scene} />;
     case "courtroom":
       return <CourtroomScene key={scene.id} scene={scene} />;
     case "evidence_review":

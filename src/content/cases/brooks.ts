@@ -791,10 +791,46 @@ export const brooksCase: CaseFile = {
     },
   ],
 
-  startSceneId: "scene_summons",
+  startSceneId: "scene_cut_open",
 
   scenes: [
     // ---------------------------------------------------------------- Act I: seating
+    /**
+     * The cold open. Establishes the epistemic frame the whole game rests on — you did not
+     * see the crime, and neither did anyone else — before the player meets a single witness.
+     */
+    {
+      id: "scene_cut_open",
+      type: "cutscene",
+      title: "October 17",
+      next: "scene_summons",
+      shots: [
+        {
+          id: "shot_open_street",
+          frame: "street",
+          caption: true,
+          text: "October 17. It rained until two in the morning, and washed the street clean.",
+        },
+        {
+          id: "shot_open_clock",
+          frame: "clock",
+          caption: true,
+          text: "11:52 PM. Maya Chen was still in Studio B, chasing a story about Richard Vale.",
+        },
+        {
+          id: "shot_open_door",
+          frame: "door",
+          caption: true,
+          text: "By morning she was dead. By noon, Evan Brooks was under arrest for her murder.",
+        },
+        {
+          id: "shot_open_room",
+          frame: "room",
+          caption: true,
+          text: "Nobody in this room saw what happened. That includes you. Especially you.",
+        },
+      ],
+    },
     {
       id: "scene_summons",
       type: "choice",
@@ -889,7 +925,7 @@ export const brooksCase: CaseFile = {
       id: "scene_checkpoint",
       type: "choice",
       title: "Jury Checkpoint",
-      next: "scene_lena_direct",
+      next: "scene_cut_recess",
       prompt:
         "No evidence has been presented yet — only two stories about what the evidence will show. " +
         "Which opening currently seems more persuasive?",
@@ -913,6 +949,102 @@ export const brooksCase: CaseFile = {
             "Correct, and the judge told you so. Lawyers talking is not proof of anything. " +
             "The trial starts now.",
           effects: [{ kind: "setFlag", flag: "held_the_line", value: true }],
+        },
+      ],
+    },
+
+    /**
+     * The act break into the trial proper, and the hinge of the whole structure.
+     *
+     * Everything from here to closing used to be one fixed chain: Lena, then Marcus, then
+     * Shah, then Cole, then Vale, then Evan, in that order, whether or not it made any sense
+     * to the player. It is now a board. Each witness block is a lead, every block's last
+     * scene routes back here, and the player decides who to call and in what order.
+     *
+     * Every lead is `required` and `sessions` equals the lead count, so no testimony can be
+     * skipped — the case's truth model depends on all of it being reachable. What changes is
+     * that the player is the one sequencing the trial, and the board fills with string as
+     * they go, so the shape of the case is something they built rather than something they
+     * were walked through.
+     */
+    {
+      id: "scene_cut_recess",
+      type: "cutscene",
+      title: "Recess",
+      next: "scene_board",
+      shots: [
+        {
+          id: "shot_recess_gavel",
+          frame: "gavel",
+          speakerId: "char_judge",
+          text: "We'll take the witnesses in the order the jury asks for them. Fifteen minutes.",
+        },
+        {
+          id: "shot_recess_board",
+          frame: "exhibit",
+          caption: true,
+          text: "They give you a room, a corkboard, and nothing you haven't already heard.",
+        },
+      ],
+    },
+    {
+      id: "scene_board",
+      type: "case_board",
+      title: "The Jury Room",
+      next: "scene_closing",
+      sessions: 6,
+      prompt:
+        "Six people are waiting to be called. You decide who goes first — and you will hear " +
+        "every one of them, so the only thing you are choosing is what you know when you " +
+        "walk into each room.",
+      leads: [
+        {
+          id: "lead_lena",
+          label: "Call Lena Ortiz",
+          note: "Heard the argument through the wall. The only person who puts a voice in that room.",
+          sceneId: "scene_lena_direct",
+          required: true,
+          connects: ["ev_lena_police_statement", "ev_sound_test"],
+        },
+        {
+          id: "lead_marcus",
+          label: "Call Marcus Webb",
+          note: "Building security. Owns the footage, the access log, and the gaps in both.",
+          sceneId: "scene_marcus_direct",
+          required: true,
+          connects: ["ev_hallway_footage", "ev_access_log", "ev_maintenance_log"],
+        },
+        {
+          id: "lead_shah",
+          label: "Call Dr. Shah",
+          note: "Forensics. Can tell you when she died, and how little that narrows it down.",
+          sceneId: "scene_shah_direct",
+          required: true,
+          connects: ["ev_forensics", "ev_autopsy"],
+        },
+        {
+          id: "lead_cole",
+          label: "Call Detective Cole",
+          note: "Built the case against Brooks. Ask what he stopped looking at once he had it.",
+          sceneId: "scene_cole_direct",
+          required: true,
+          connects: ["ev_cole_notes", "ev_watch", "ev_phone_gap"],
+        },
+        {
+          id: "lead_vale",
+          label: "Call Richard Vale",
+          note: "The story she was chasing. Has a contract, a calendar, and a reason to want it buried.",
+          sceneId: "scene_vale_direct",
+          required: true,
+          connects: ["ev_northstar_contract", "ev_calendar_entry", "ev_vale_folder"],
+        },
+        {
+          id: "lead_evan",
+          label: "Call Evan Brooks",
+          note: "The accused, taking the stand against his own counsel's advice.",
+          sceneId: "scene_evan_direct",
+          required: true,
+          connects: ["ev_evan_message", "ev_message_thread"],
         },
       ],
     },
@@ -1083,7 +1215,7 @@ export const brooksCase: CaseFile = {
       id: "scene_lena_juryroom",
       type: "choice",
       title: "The Jury Room",
-      next: "scene_marcus_direct",
+      next: "scene_board",
       prompt: "What should the jury focus on?",
       lines: [
         { speakerId: "juror_grace", text: "She heard Evan threaten Maya, then heard a crash. That seems straightforward." },
@@ -1317,7 +1449,7 @@ export const brooksCase: CaseFile = {
       id: "scene_marcus_assess",
       type: "witness_assessment",
       title: "Witness Assessment",
-      next: "scene_shah_direct",
+      next: "scene_board",
       witnessId: "wit_marcus",
     },
 
@@ -1480,7 +1612,7 @@ export const brooksCase: CaseFile = {
       id: "scene_shah_assess",
       type: "witness_assessment",
       title: "Witness Assessment",
-      next: "scene_cole_direct",
+      next: "scene_board",
       witnessId: "wit_shah",
     },
 
@@ -1653,7 +1785,7 @@ export const brooksCase: CaseFile = {
       id: "scene_cole_assess",
       type: "witness_assessment",
       title: "Witness Assessment",
-      next: "scene_vale_direct",
+      next: "scene_board",
       witnessId: "wit_cole",
     },
 
@@ -1840,7 +1972,7 @@ export const brooksCase: CaseFile = {
       id: "scene_vale_juryroom",
       type: "choice",
       title: "The Jury Room",
-      next: "scene_evan_direct",
+      next: "scene_board",
       prompt: "Does Richard Vale's testimony affect the case against Evan Brooks?",
       lines: [
         { speakerId: "juror_grace", text: "Richard is hiding something. That doesn't mean Evan didn't do it." },
@@ -1972,7 +2104,7 @@ export const brooksCase: CaseFile = {
       id: "scene_evan_question",
       type: "jury_question",
       title: "Jury Question",
-      next: "scene_closing",
+      next: "scene_board",
       witnessId: "wit_evan",
       allowed: 2,
       options: [
@@ -2295,12 +2427,38 @@ export const brooksCase: CaseFile = {
       id: "scene_final_vote",
       type: "verdict",
       title: "The Verdict",
-      next: "scene_reveal",
+      next: "scene_cut_verdict",
       prompt:
         "Has the prosecution proven, beyond a reasonable doubt, that Evan Brooks murdered Maya Chen?",
       options: [
         { id: "opt_verdict_guilty", label: "Guilty", suspectId: "suspect_brooks", verdict: "guilty" },
         { id: "opt_verdict_not", label: "Not Guilty", suspectId: "suspect_brooks", verdict: "not_guilty" },
+      ],
+    },
+    {
+      id: "scene_cut_verdict",
+      type: "cutscene",
+      title: "Return of the Jury",
+      next: "scene_reveal",
+      shots: [
+        {
+          id: "shot_verdict_door",
+          frame: "door",
+          caption: true,
+          text: "You file back in. Nobody looks at the defendant. Everybody looks at the defendant.",
+        },
+        {
+          id: "shot_verdict_read",
+          frame: "figure",
+          speakerId: "char_clerk",
+          text: "Members of the jury, have you reached a verdict upon which you all agree?",
+        },
+        {
+          id: "shot_verdict_gavel",
+          frame: "gavel",
+          caption: true,
+          text: "It is entered. Whatever happened in Studio B on October 17, this is now the answer.",
+        },
       ],
     },
     {

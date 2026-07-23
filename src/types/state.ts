@@ -46,6 +46,25 @@ export interface GameState {
   choices: Record<string, string>; // sceneId -> chosen optionId
   questionsAsked: string[]; // jury question option ids
   initialVote?: BallotChoice;
+
+  /**
+   * Case-board leads the player has spent, in the order they were taken. This is the whole
+   * memory of the non-linear layer: the board reads it to grey out what is done and to count
+   * remaining sessions, and the debrief reads it to tell the player which threads they never
+   * pulled — the leads NOT in this list are as much a result as the ones that are.
+   */
+  leadsTaken: string[];
+
+  /**
+   * Statements whose objection window closed with the player still holding their tongue.
+   *
+   * Cross-examination runs on a clock now: sworn testimony does not wait to be read. A line
+   * that goes by unchallenged is on the record, and a contradiction the player had the
+   * evidence for but did not raise in time is gone — which is what makes raising one feel
+   * like anything. Recorded rather than merely absent so the debrief can name the specific
+   * lines that got past them.
+   */
+  missedStatements: string[];
 }
 
 /** Derived from GameState + CaseTruth at the dashboard. Never stored. */

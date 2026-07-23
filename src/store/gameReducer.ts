@@ -26,6 +26,8 @@ export function initialState(caseFile: CaseFile): GameState {
     statementIndex: {},
     choices: {},
     questionsAsked: [],
+    leadsTaken: [],
+    missedStatements: [],
   };
 }
 
@@ -100,6 +102,35 @@ export function gameReducer(state: GameState, action: Action, caseFile: CaseFile
       };
     }
 
+    /**
+     * The objection window closed on a line. Records the miss and advances past it in one
+     * step, because the clock running out IS the advance — there is no state in which a
+     * player sits on an expired statement.
+     *
+     * A line already broken can't be missed, and a miss is only worth recording once (the
+     * cursor can return to an earlier line when the player walks the record back).
+     */
+    case "MISS_STATEMENT": {
+      const index = state.statementIndex[action.testimonyId] ?? 0;
+      const last = statementCount(caseFile, action.testimonyId) - 1;
+      const advanced = {
+        ...state,
+        statementIndex: {
+          ...state.statementIndex,
+          [action.testimonyId]: Math.min(index + 1, Math.max(last, 0)),
+        },
+      };
+
+      if (
+        state.contradictionsFound.includes(action.statementId) ||
+        state.missedStatements.includes(action.statementId)
+      ) {
+        return advanced;
+      }
+
+      return { ...advanced, missedStatements: [...advanced.missedStatements, action.statementId] };
+    }
+
     case "FLAG_BIAS":
       return {
         ...state,
@@ -146,6 +177,22 @@ export function gameReducer(state: GameState, action: Action, caseFile: CaseFile
       if (state.questionsAsked.includes(action.optionId)) return state;
       const next = applyEffects(state, action.effects ?? []);
       return { ...next, questionsAsked: [...next.questionsAsked, action.optionId] };
+    }
+
+    /**
+     * Spend a case-board lead and jump to the scene it opens.
+     *
+     * The route BACK to the board is not stored here — the lead's target scene chain ends
+     * with a `next` the author points at the board, which keeps scene transitions in data
+     * where every other transition in the game lives. This action only records the spend.
+     */
+    case "TAKE_LEAD": {
+      if (state.leadsTaken.includes(action.leadId)) return state;
+      return {
+        ...state,
+        leadsTaken: [...state.leadsTaken, action.leadId],
+        currentSceneId: action.sceneId,
+      };
     }
 
     case "CAST_BALLOT":
