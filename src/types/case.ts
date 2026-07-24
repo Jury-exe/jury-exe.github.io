@@ -112,6 +112,11 @@ export interface Statement {
 /** The only verbs that change state. Content emits these; the reducer applies them. */
 export type Effect =
   | { kind: "adjustConfidence"; target: string; delta: number }
+  // §2.1 — push an independent, named case vector (guilt vs doubt, competing theories). Unlike
+  // `adjustConfidence` this is not a single monotonic guilt meter; a case can move several.
+  | { kind: "adjustVector"; vector: string; delta: number }
+  // §3.2 — change the player's standing with the room (wrong objections cost it).
+  | { kind: "adjustStanding"; delta: number }
   | { kind: "unlockEvidence"; evidenceId: string }
   | { kind: "unlockTimeline"; entryId: string }
   | { kind: "revealStatement"; statementId: string }
@@ -213,7 +218,12 @@ export interface CaseBoardScene extends SceneBase {
   type: "case_board";
   prompt: string;
   leads: BoardLead[];
-  /** How many leads the player may pursue before the board releases them. */
+  /**
+   * Budget for the *optional* (non-`required`) leads the player may pursue — §3.2 triage.
+   * Required leads are always available and do not draw from this budget, so the board can
+   * never soft-lock, but the optional threads the player does not chase are genuinely gone.
+   * Total leads seen = (required leads) + `sessions`.
+   */
   sessions: number;
 }
 
@@ -237,7 +247,9 @@ export interface CrossExaminationScene extends SceneBase {
   type: "cross_examination";
   testimonyId: string;
   allowBiasFlag: boolean;
-  allowCredibilityRating: boolean;
+  // Credibility is rated in the dedicated `witness_assessment` scene, never inline here — the
+  // old `allowCredibilityRating` flag was `false` on every scene and read nowhere, so it was
+  // removed (§3.1 dead-code purge).
 }
 
 export interface ChoiceOption {
@@ -335,4 +347,17 @@ export interface CaseTruth {
   reliableEvidenceIds: string[];
   misleadingEvidenceIds: string[];
   biasedWitnessIds: string[];
+  /**
+   * Optional structured-verdict rubric — §2.1. When present, scoring can evaluate the case as a
+   * balance of named vectors (does surviving doubt-evidence outweigh guilt-evidence, is a
+   * competing theory still standing) instead of a single scalar threshold. This is what lets a
+   * *guilt-correct* case exist alongside an acquit-correct one without either being gameable by
+   * chasing one bar. Absent on the scalar-only Brooks case; see docs/RESEARCH.md §2.1.
+   */
+  verdictRubric?: {
+    /** Doubt is "reasonable" — acquit — when these vectors clear their thresholds. */
+    acquitWhen?: { vector: string; atLeast: number }[];
+    /** The state met its burden — convict-correct — when these do. */
+    convictWhen?: { vector: string; atLeast: number }[];
+  };
 }

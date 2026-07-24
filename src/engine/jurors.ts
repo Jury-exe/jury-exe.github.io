@@ -17,6 +17,33 @@ export function doubtLevel(state: GameState, caseFile: CaseFile): number {
   return 100 - (state.confidence[defendantId(caseFile)] ?? 50);
 }
 
+/**
+ * Structured-verdict evaluation — §2.1.
+ *
+ * When a case authors a `verdictRubric`, the "correct" verdict is a judgment over independent
+ * case vectors (does surviving doubt-evidence clear its bar; is a competing theory still
+ * standing) rather than a threshold on the single guilt scalar. A case with no rubric — like
+ * Brooks today — returns `null` here and the scalar path stands, so this is purely additive.
+ * This is the hook a *guilt-correct* case hangs its answer key on without either case being
+ * gameable by chasing one bar.
+ */
+export function structuredVerdict(
+  state: GameState,
+  caseFile: CaseFile,
+): "guilty" | "not_guilty" | null {
+  const rubric = caseFile.truth.verdictRubric;
+  if (!rubric) return null;
+
+  const clears = (reqs?: { vector: string; atLeast: number }[]) =>
+    !!reqs && reqs.length > 0 && reqs.every((r) => (state.caseVectors[r.vector] ?? 0) >= r.atLeast);
+
+  // Reasonable doubt is decisive: if the acquit conditions hold, that governs even when the
+  // state also built a strong guilt case — surviving doubt is the whole lesson.
+  if (clears(rubric.acquitWhen)) return "not_guilty";
+  if (clears(rubric.convictWhen)) return "guilty";
+  return null;
+}
+
 export interface JurorVote {
   juror: Juror;
   vote: VerdictChoice;

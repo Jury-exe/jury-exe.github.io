@@ -28,26 +28,28 @@
      game is built out of VALUE steps in this ramp; hue is what's left over. Text lands
      around 12:1, comfortably past WCAG AA without the near-white-on-near-black glare that
      made v2.0 read as an OS high-contrast theme. */
-  --paper: #1b1e22; /* the ground: the room, lit by nothing warm */
-  --paper-shadow: #101317; /* deepest occlusion — reserved, not the default backdrop */
-  --paper-2: #262b31; /* a raised surface */
-  --paper-3: #313840; /* a lit plane */
-  --ink: #dfe4ea; /* cool white — linework and body copy */
-  --ink-mid: #bcc6d1; /* secondary linework, captions — ~10:1 on --paper */
-  --stone: #97a1ac; /* the faintest readable mark — ~7:1 on --paper, still AA at body size */
+  /* Warm oak, not cold slate. The ground reads as a lived-in courthouse under daylight —
+     lifted well off pure black, hued warm so the UI sits in the same light as the 3D room. */
+  --paper: #26211a; /* the ground: warm charcoal-oak */
+  --paper-shadow: #191510; /* deepest occlusion — reserved, not the default backdrop */
+  --paper-2: #332c22; /* a raised surface */
+  --paper-3: #40382c; /* a lit plane */
+  --ink: #f2ebdd; /* warm off-white — linework and body copy */
+  --ink-mid: #cfc3ac; /* secondary linework, captions */
+  --stone: #a89a80; /* the faintest readable mark, still AA at body size */
 
   /* The key light. Cold fluorescent — the courthouse's own overhead tubes, not a window at
      golden hour. It carries no hue of its own beyond a faint blue, so lighting a surface
      raises its VALUE without tinting it. This is what lets the one red below stay the only
      thing on screen that is actually a color. */
-  --key: #cfdae4;
-  --key-hot: #eaf1f7;
-  --key-dim: #3d4a56;
+  --key: #f0e2cc;
+  --key-hot: #fff4e0;
+  --key-dim: #4a4030;
 
   /* Institutional chrome — held deliberately GRAY-of-blue rather than blue, so it stays
      background and the accent below has room to be the only blue that means something. */
-  --court-blue: #78838d;
-  --court-blue-light: #a3aeb8;
+  --court-blue: #8a7a5c; /* name kept for call sites; now warm bronze, institutional */
+  --court-blue-light: #b09a72;
 
   /* THE ACCENT — cold, not warm.
      This was an oxblood red, and it looked pasted on: in a palette where every single other
@@ -59,36 +61,36 @@
 
      Reserved for the player's own acts: objecting, choosing, committing. Never applied to
      a witness, an exhibit, or a side of the case. */
-  --interactive: #5e9ecb;
-  --hover: #7db4de;
-  --success: #5f9488; /* cool sage — inside the palette, reads as "good" without going green */
-  --disabled: #333a41;
+  --interactive: #d99a4e; /* warm brass — the light of the room, the player's own acts */
+  --hover: #ecb266;
+  --success: #7f9a59; /* warm olive — reads as "good" without going traffic-light green */
+  --disabled: #3a332a;
 
   /* Genuine mistakes only — a wrong exhibit, a line let stand. Dusty and desaturated so it
      registers as "that went badly" without becoming a second theme color; it should appear
      rarely enough that most playthroughs barely see it. */
-  --warning: #b6746a;
+  --warning: #c47a5c;
 
   /* The accent splits by ROLE, because one value can't do both jobs: `--interactive` and
      `--hover` are FILLS (with `--on-accent` over them), `--accent-text` is the same blue
      lifted until it is readable as a mark on the dark ground. Don't use one where the other
      belongs — that swap is how the accent silently becomes unreadable. */
-  --on-accent: #0e1418; /* dark type on the bright fill: 6.5:1 */
-  --accent-text: #8dbde3; /* on the ground: 8.0:1 */
+  --on-accent: #2a1c08; /* dark type on the bright brass fill */
+  --accent-text: #e6b878; /* the brass lifted to a readable mark on the ground */
 
   /* Location accents — quiet, equal-weight cool neutrals in shared chrome. `--oak` keeps its
      name (it is referenced widely) but is now stained wood in cold light, not honey oak. */
-  --oak: #4d4a44;
-  --oak-lit: #7a756b;
-  --deliberation-amber: #8d9aa6; /* name kept for call sites; no longer amber at all */
-  --slate-teal: #46626a;
-  --screen-blue: #4d7590;
-  --concrete: #565d65;
+  --oak: #6b5236;
+  --oak-lit: #9a7550;
+  --deliberation-amber: #c99a5a;
+  --slate-teal: #6a6a52;
+  --screen-blue: #7a8a6a;
+  --concrete: #6b6152;
 
   /* Hairlines. Panel separation is carried by these plus the surface steps above, so no
      rule ever has to be bright enough to draw attention on its own. */
-  --edge: rgba(223, 228, 234, 0.1);
-  --edge-lit: rgba(207, 218, 228, 0.22);
+  --edge: rgba(242, 235, 221, 0.11);
+  --edge-lit: rgba(240, 226, 204, 0.26);
 
   /* Type (§7.2). Primary: geometric sans with humanist warmth and rounded terminals
      (Nunito Sans register) — the shape language rendered as letterforms. Document: a
@@ -494,7 +496,7 @@ button {
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(78% 68% at 50% 46%, rgba(16, 19, 23, 0.94) 0%, rgba(16, 19, 23, 0.82) 46%, rgba(16, 19, 23, 0.28) 78%, transparent 100%);
+    radial-gradient(74% 64% at 42% 46%, rgba(16, 19, 23, 0.88) 0%, rgba(16, 19, 23, 0.66) 46%, rgba(16, 19, 23, 0.18) 78%, transparent 100%);
 }
 .stage-bg svg {
   width: 100%;
@@ -502,24 +504,101 @@ button {
   display: block;
 }
 
-/* The whole set pushes in slightly on entry — a slow camera creep toward the room. Paired
-   with the hard black cut of .scene-veil, this reads as a cut to a new shot rather than a
-   page transition. */
-@media (prefers-reduced-motion: no-preference) {
-  .stage-bg svg {
-    animation: set-push 1400ms var(--ease) both;
-  }
+/* ---- the camera: SceneStage's perspective world of depth planes ------------------------- */
+
+/* The stage a room is staged inside. `perspective` is what gives the depth planes real Z
+   separation rather than a flat 2D shift, so the near rail genuinely sits in front of the
+   window wall as the camera moves. */
+.stagecam {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  perspective: 1400px;
+  perspective-origin: 50% 42%;
+  opacity: 0.5; /* the set is a SET — it is behind the actors, and it loses. */
 }
 
-@keyframes set-push {
+/* The 3D set (Courtroom3D). Same slot as .stagecam: behind the reading column, pointer-
+   transparent, and held back so the type always wins. The canvas paints its own near-black
+   ground and fog, so no gradient is needed here — only the opacity that makes it a SET. */
+.stage3d {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0.9;
+}
+.stage3d canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.stage-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+/* The world all three planes live in. Overscanned past the frame so parallax translation
+   never drags a plane's edge into view. The dolly-in plays on this on every scene change
+   (SceneStage remounts it, keyed on scene id). */
+.stagecam-world {
+  position: absolute;
+  inset: -8%;
+  transform-style: preserve-3d;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stagecam-world {
+    animation: cam-dolly 1400ms var(--ease) both;
+  }
+}
+@keyframes cam-dolly {
   from {
-    transform: scale(1.06);
+    transform: scale(1.07);
     opacity: 0;
   }
   to {
     transform: scale(1);
     opacity: 1;
   }
+}
+
+/* One depth plane. `--parx`/`--pary` (-1..1) are written by SceneStage's rAF loop; `--depth`
+   is the plane's travel in px. The plane translates by their product, so the whole room
+   parallaxes off one pair of numbers with no per-plane JS. */
+.depth {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+  --depth: 0;
+  transform: translate3d(
+    calc(var(--parx, 0) * var(--depth) * 1px),
+    calc(var(--pary, 0) * var(--depth) * 0.6px),
+    0
+  );
+}
+.depth svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.depth--far {
+  --depth: var(--depth-far, 8);
+}
+.depth--mid {
+  --depth: var(--depth-mid, 20);
+}
+.depth--near {
+  --depth: var(--depth-near, 40);
+}
+/* The value crush rides just behind the text, barely moving, so the reading band stays dark
+   wherever the camera looks. */
+.depth--crush {
+  --depth: 4;
 }
 
 /* Haze in the beam: a faint warm diagonal sitting in front of the set, so the light reads as
@@ -2457,6 +2536,19 @@ button {
 .menu-btn.btn--ghost {
   min-height: 44px;
 }
+/* The "new session" link is a housekeeping action, not part of the main choice — kept quiet and
+   small so it never competes with "Take your seat". */
+.menu-btn--minor {
+  min-height: 34px;
+  margin-top: 4px;
+  font-size: 0.78rem;
+  letter-spacing: 0.01em;
+  opacity: 0.62;
+  box-shadow: none;
+}
+.menu-btn--minor:hover {
+  opacity: 1;
+}
 
 .title-foot {
   max-width: 48ch;
@@ -2712,6 +2804,393 @@ button {
   margin-top: 0;
 }
 
+/* The exhibit as a 3D object you handle. Sits where the flat plate did; the canvas fills it and
+   the object is lit inside its own little theatre, so the review reads as picking a thing up. */
+.exhibit-object {
+  flex: 0 0 260px;
+  max-width: 100%;
+  aspect-ratio: 4 / 5;
+  border: 1px solid var(--key-dim, #3d4a56);
+  border-radius: 8px;
+  background:
+    radial-gradient(120% 100% at 30% 20%, rgba(207, 218, 228, 0.06), transparent 60%),
+    var(--paper-shadow, #101317);
+  overflow: hidden;
+  position: relative;
+}
+.exhibit3d {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: none;
+}
+.exhibit3d:active {
+  cursor: grabbing;
+}
+/* the flat plate shown if the WebGL context is lost — centered like the loupe's examine plate */
+.exhibit3d--flat {
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  cursor: default;
+}
+.exhibit3d canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+.exhibit3d-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 8px;
+  margin: 0;
+  text-align: center;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--stone, #97a1ac);
+  pointer-events: none;
+}
+
+/* The Examine / Handle-in-3D toggle in the exhibit loupe (ExhibitInspector). */
+.loupe-stage-wrap {
+  position: relative;
+}
+.loupe-modes {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: rgba(16, 19, 23, 0.72);
+  border: 1px solid var(--key-dim, #3d4a56);
+}
+.loupe-mode {
+  border: 0;
+  background: transparent;
+  color: var(--stone, #97a1ac);
+  font: inherit;
+  font-size: 0.78rem;
+  padding: 4px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.loupe-mode--on {
+  background: var(--interactive, #5e9ecb);
+  color: #0b0e11;
+}
+.loupe-stage--3d {
+  position: relative;
+  min-height: 320px;
+  cursor: grab;
+}
+
+/* ---- the exhibit loupe: the hands-on inspector (ExhibitInspector) ---------------------------
+   The one screen where a juror physically works an object: a magnifier that tracks the cursor,
+   numbered marks dropped on what bothers them, or the exhibit turned over in 3D — with a dossier
+   (type, chain of custody, source reliability) laid out alongside. Warm evidence-viewer register:
+   the object sits on a lit plate, the frame stays the room's dark oak. */
+.loupe-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(16px, 4vw, 48px);
+  background: radial-gradient(120% 120% at 50% 30%, rgba(12, 9, 6, 0.74), rgba(5, 4, 2, 0.92));
+  -webkit-backdrop-filter: blur(8px) saturate(1.04);
+  backdrop-filter: blur(8px) saturate(1.04);
+  animation: loupe-in 200ms var(--ease) both;
+}
+@keyframes loupe-in {
+  from { opacity: 0; }
+}
+
+.loupe {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(280px, 1fr);
+  gap: clamp(18px, 2.4vw, 34px);
+  align-items: start;
+  width: 100%;
+  max-width: 960px;
+  max-height: 88vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(20px, 2.4vw, 32px);
+  background: linear-gradient(180deg, rgba(43, 36, 27, 0.96), rgba(22, 18, 13, 0.99));
+  border: 1px solid var(--edge-lit);
+  border-top: 2px solid var(--interactive);
+  border-radius: 18px;
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(242, 235, 221, 0.06);
+  animation: loupe-rise 260ms var(--ease) both;
+}
+@keyframes loupe-rise {
+  from { opacity: 0; transform: translateY(12px) scale(0.99); }
+}
+
+/* left column — the object under glass. Fixed size so the magnifier's second art copy registers
+   1:1 with the base plate (the JS positions the lens in stage pixels). */
+.loupe-stage {
+  position: relative;
+  width: 500px;
+  height: 375px;
+  max-width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  background: radial-gradient(120% 100% at 50% 32%, #efe6d4 0%, #dccfb4 60%, #b9ab8d 100%);
+  border: 1px solid var(--edge-lit);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.05), inset 0 26px 64px rgba(0, 0, 0, 0.12);
+  cursor: crosshair;
+  touch-action: none;
+}
+.loupe-stage--marking {
+  cursor: cell;
+}
+.loupe-plate {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+}
+.loupe-art {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.loupe-lens {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 184px; /* 2 × R (92px in ExhibitInspector) */
+  height: 184px;
+  border-radius: 50%;
+  overflow: hidden;
+  pointer-events: none;
+  border: 2px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 0 0 2px rgba(20, 15, 10, 0.32), 0 12px 28px rgba(0, 0, 0, 0.42);
+  background: radial-gradient(120% 100% at 50% 32%, #efe6d4 0%, #dccfb4 60%, #b9ab8d 100%);
+  opacity: 0;
+  transition: opacity 120ms var(--ease);
+}
+.loupe-stage--live .loupe-lens {
+  opacity: 1;
+}
+.loupe-stage--marking .loupe-lens {
+  opacity: 0;
+}
+.loupe-lens-scaled {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 500px; /* matches .loupe-stage so the magnified copy overlays the plate */
+  height: 375px;
+  padding: 28px; /* matches .loupe-plate padding */
+}
+
+.loupe-mark {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: var(--interactive);
+  color: #241a0d;
+  font: 700 0.8rem/1 var(--doc);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42);
+  z-index: 3;
+}
+.loupe-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 4px 12px;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #4a3f2c;
+  background: rgba(255, 255, 255, 0.52);
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+/* right column — the dossier */
+.loupe-file {
+  min-width: 0;
+}
+.loupe-kicker {
+  margin: 0 0 5px;
+  font: 600 0.7rem/1 var(--doc);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--interactive);
+}
+.loupe-name {
+  margin: 0 0 3px;
+  font-size: 1.5rem;
+  line-height: 1.15;
+  color: var(--ink);
+}
+.loupe-type {
+  margin: 0 0 16px;
+  font: 500 0.78rem/1 var(--doc);
+  letter-spacing: 0.06em;
+  color: var(--stone);
+}
+.loupe-detail {
+  margin: 0 0 18px;
+  color: var(--ink-mid);
+  line-height: 1.62;
+}
+.loupe-detail--summary {
+  margin-bottom: 14px;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* Investigation panel — the findings the player uncovers by working the exhibit. */
+.loupe-find {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--edge);
+  border-left: 3px solid var(--interactive);
+  border-radius: var(--r-card);
+  background: rgba(0, 0, 0, 0.14);
+}
+.loupe-find-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 0 8px;
+  font: 600 0.72rem/1 var(--doc);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--stone);
+}
+.loupe-find-count {
+  color: var(--interactive);
+  font-variant-numeric: tabular-nums;
+}
+.loupe-find-list {
+  margin: 0;
+  padding: 0 0 0 18px;
+  display: grid;
+  gap: 8px;
+}
+.loupe-find-item {
+  color: var(--ink);
+  line-height: 1.55;
+  animation: loupe-find-in 320ms var(--ease) both;
+}
+@keyframes loupe-find-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.loupe-find-more {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.loupe-find-lens {
+  width: 13px;
+  height: 13px;
+  border: 2px solid currentColor;
+  border-radius: 999px;
+  position: relative;
+  flex: none;
+}
+.loupe-find-lens::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 5px;
+  height: 2px;
+  background: currentColor;
+  transform: rotate(45deg);
+  transform-origin: left center;
+}
+.loupe-find-done {
+  margin: 10px 0 0;
+  font: italic 500 0.82rem/1.5 var(--doc);
+  color: var(--stone);
+}
+
+.loupe-reliability {
+  margin: 0 0 18px;
+}
+.loupe-reliability-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 0 6px;
+  font: 600 0.72rem/1 var(--doc);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--stone);
+}
+.loupe-reliability-head span {
+  color: var(--ink);
+}
+.loupe-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--paper-2);
+  overflow: hidden;
+  border: 1px solid var(--edge);
+}
+.loupe-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--oak-lit), var(--interactive));
+}
+
+.loupe-tags {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.loupe-tags li {
+  padding: 3px 10px;
+  font: 500 0.72rem/1.4 var(--doc);
+  color: var(--ink-mid);
+  background: var(--paper-2);
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+}
+.loupe-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 760px) {
+  .loupe {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .loupe-stage {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+  }
+}
 
 /* ---------------------------------------------------------------- living portraits
 
@@ -3291,4 +3770,470 @@ button {
   font-weight: 800;
   letter-spacing: 0.34em;
   color: var(--warning);
+}
+
+/* ------------------------------------------------------------------------------------------
+   Research chrome — onboarding (§1.2/§4.3), static control (§2.2), and the sworn ready-gate
+   (§1.3). System-level surfaces, so they lean on the same tokens as the rest of the menu chrome
+   and never introduce a new color. Added with the technical-audit roadmap.
+   ------------------------------------------------------------------------------------------ */
+
+.scene--onboard,
+.scene--control {
+  max-width: 46rem;
+  margin: 0 auto;
+}
+
+.onboard-panel {
+  animation: rise 260ms var(--ease);
+}
+
+.onboard-consent,
+.control-instruction {
+  padding: 16px 18px;
+  margin: 10px 0 18px;
+  background: var(--paper-2);
+  border: 1px solid var(--edge);
+  border-left: 3px solid var(--key-dim);
+  border-radius: var(--r-sm);
+  color: var(--ink-mid);
+}
+
+.onboard-consent p,
+.control-instruction p {
+  margin: 0 0 10px;
+}
+.onboard-consent p:last-child,
+.control-instruction p:last-child {
+  margin-bottom: 0;
+}
+
+.onboard-check {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 0;
+  color: var(--ink);
+  cursor: pointer;
+}
+.onboard-check input {
+  margin-top: 3px;
+  accent-color: var(--interactive);
+}
+
+.onboard-field {
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
+}
+.onboard-field legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-family: var(--doc, inherit);
+  font-size: 0.9rem;
+  color: var(--stone);
+}
+
+.onboard-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.onboard-opt {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  padding: 8px 13px;
+  background: var(--paper-2);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-sm);
+  color: var(--ink-mid);
+  cursor: pointer;
+  transition: border-color var(--t-state, 160ms) var(--ease),
+    color var(--t-state, 160ms) var(--ease);
+}
+.onboard-opt:hover {
+  border-color: var(--edge-lit);
+  color: var(--ink);
+}
+.onboard-opt input {
+  accent-color: var(--interactive);
+}
+.onboard-opt--on {
+  border-color: var(--interactive);
+  color: var(--ink);
+}
+
+.onboard-hint {
+  margin: -4px 0 14px;
+  color: var(--stone);
+  font-size: 0.86rem;
+}
+
+.onboard-scale {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 8px;
+}
+.onboard-scale-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.onboard-scale-text {
+  flex: 1 1 18rem;
+  margin: 0;
+  color: var(--ink);
+}
+.onboard-likert {
+  display: inline-flex;
+  gap: 6px;
+}
+.onboard-likert-dot {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 2.2rem;
+  padding: 6px 0;
+  background: var(--paper-2);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-sm);
+  color: var(--stone);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.onboard-likert-dot input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.onboard-likert-dot--on {
+  border-color: var(--interactive);
+  color: var(--ink);
+}
+
+/* Static control reader */
+.control-head {
+  margin: 20px 0 8px;
+  font-size: 0.78rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--stone);
+}
+.control-para {
+  color: var(--ink);
+}
+.control-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ink-mid);
+}
+.control-list li {
+  margin-bottom: 8px;
+}
+.control-rationale {
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--paper-2);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-sm);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+.control-rationale:focus {
+  outline: none;
+  border-color: var(--interactive);
+}
+
+/* The "witness is sworn — begin" ready-gate (§1.3) */
+.board-scrim--sworn {
+  background: rgba(2, 2, 2, 0.9);
+}
+.sworn-gate {
+  width: min(34rem, 100%);
+  padding: 30px 28px;
+  text-align: center;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-card);
+  box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.5);
+  animation: board-in 220ms var(--ease);
+}
+.sworn-oath {
+  margin: 0 0 12px;
+  font-family: var(--doc, inherit);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.34em;
+  color: var(--warning);
+}
+.sworn-copy {
+  margin: 0 0 22px;
+  color: var(--ink-mid);
+}
+
+/* ============================================================================================
+   THE WALKABLE COURTROOM (explore mode)
+   The room is no longer a backdrop crushed behind the type — it is the stage the player stands
+   in, first person. The scene's dialogue and controls ride a caption console along the bottom,
+   and the top of the frame is live 3D you click into to look around.
+   ============================================================================================ */
+
+.walk3d {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.walk3d canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  cursor: pointer;
+}
+.walk3d--drag canvas {
+  cursor: grabbing;
+}
+
+/* Explore mode kills the old reading scrim and beam-haze that used to hold the set back —
+   there is no set to hold back anymore, it is the whole picture. */
+.stage[data-mode="explore"]::after,
+.stage[data-mode="explore"]::before {
+  display: none;
+}
+
+/* The caption console: the scene UI as a floating lower-third panel over the live room. The
+   container is click-through so the top of the frame receives the pointer-lock click; the panel
+   inside it takes events, sizes to its content, and only scrolls internally when a scene really
+   is long — so the action row is never pushed off-screen. */
+.stage[data-mode="explore"] .stage-scroll {
+  inset: auto 0 0 0;
+  top: auto;
+  height: auto;
+  max-height: var(--cap-scroll, min(42vh, 440px));
+  padding: 0 clamp(12px, 3vw, 40px) clamp(14px, 2.2vw, 26px);
+  z-index: 2;
+  overflow: visible;
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+}
+.stage[data-mode="explore"] .stage-scroll > * {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 64rem;
+  min-height: 0;
+  max-height: var(--cap-panel, min(38vh, 400px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  /* the footer supplies the bottom padding, so a pinned action row bleeds to the panel edge */
+  padding: clamp(16px, 2.2vw, 24px) clamp(18px, 3vw, 34px) 0;
+  background: linear-gradient(180deg, rgba(43, 36, 27, 0.93), rgba(22, 18, 13, 0.985));
+  border: 1px solid var(--edge-lit);
+  border-top: 2px solid var(--interactive);
+  border-radius: 16px;
+  box-shadow:
+    0 -12px 48px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(242, 235, 221, 0.06);
+  -webkit-backdrop-filter: blur(9px) saturate(1.06);
+  backdrop-filter: blur(9px) saturate(1.06);
+}
+
+/* Caption size tiers, driven by the resize control in the Shell. `snug` is the default set
+   above; `tall` and `full` give a reader who wants the whole testimony more room, while `full`
+   still leaves the upper third of the frame for the room so the 3D is never fully covered. */
+body[data-caption="tall"] {
+  --cap-scroll: min(64vh, 680px);
+  --cap-panel: min(60vh, 640px);
+}
+body[data-caption="full"] {
+  --cap-scroll: min(78vh, 900px);
+  --cap-panel: min(74vh, 860px);
+}
+
+/* The resize control: a quiet pill riding just above the caption panel, right-aligned so it
+   sits clear of the text. Pointer-events on itself only — the rest of the row is click-through
+   to the room behind. */
+.caption-resize {
+  position: absolute;
+  right: clamp(12px, 3vw, 40px);
+  bottom: calc(var(--cap-scroll, min(42vh, 440px)) + 8px);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink-mid);
+  background: rgba(22, 18, 13, 0.72);
+  border: 1px solid var(--edge-lit);
+  border-radius: 999px;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  transition: color var(--t-state) var(--ease), border-color var(--t-state) var(--ease);
+}
+.caption-resize:hover {
+  color: var(--key-hot);
+  border-color: var(--interactive);
+}
+.caption-resize-glyph {
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  opacity: 0.8;
+}
+
+/* Inside the panel: hug the content (no forced full-height), tighten the display heading, and
+   drop the reading-measure caps so the panel's own width governs the line length. */
+.stage[data-mode="explore"] .scene,
+.stage[data-mode="explore"] .dialogue {
+  min-height: 0;
+  max-width: none;
+  animation: none;
+}
+.stage[data-mode="explore"] .scene-head {
+  margin-bottom: 16px;
+  padding-bottom: 10px;
+}
+.stage[data-mode="explore"] .scene-head h2 {
+  font-size: 1.5rem;
+}
+.stage[data-mode="explore"] .prompt {
+  font-size: 1.06rem;
+  margin-bottom: 16px;
+}
+.stage[data-mode="explore"] .prompt,
+.stage[data-mode="explore"] .options,
+.stage[data-mode="explore"] .readout,
+.stage[data-mode="explore"] .chatter,
+.stage[data-mode="explore"] .transcript,
+.stage[data-mode="explore"] .mistakes,
+.stage[data-mode="explore"] .report {
+  max-width: none;
+}
+
+/* The 3D room already shows the speaker in the round, so the flat 210px portrait beside the
+   caption is redundant — drop it and let the line take the whole panel width. */
+.stage[data-mode="explore"] .stand-figure {
+  display: none;
+}
+.stage[data-mode="explore"] .stand {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+}
+.stage[data-mode="explore"] .say {
+  box-shadow: none;
+}
+.stage[data-mode="explore"] .stand:not(.stand--action) .say::before,
+.stage[data-mode="explore"] .stand:not(.stand--action) .say::after {
+  display: none;
+}
+
+/* Pin every scene's action row to the foot of the panel on a solid bar, so the buttons are
+   always visible and never bleed through the scrolled text above them. */
+.stage[data-mode="explore"] .actions,
+.stage[data-mode="explore"] .actions--stand,
+.stage[data-mode="explore"] .actions--sticky {
+  position: sticky;
+  bottom: 0;
+  margin: 18px calc(-1 * clamp(18px, 3vw, 34px)) 0;
+  padding: 14px clamp(18px, 3vw, 34px) 18px;
+  background: linear-gradient(180deg, rgba(22, 18, 13, 0) 0%, rgba(22, 18, 13, 0.98) 32%);
+  border-top: 1px solid var(--edge);
+}
+
+/* The control hint: one quiet line, low in the frame, that retires itself the moment the player
+   touches the room. Deliberately minimal — a professional prompt, not a tutorial card. */
+.room-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(42vh + 22px);
+  transform: translateX(-50%);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 18px;
+  white-space: nowrap;
+  font-size: 0.82rem;
+  letter-spacing: 0.02em;
+  color: var(--ink-mid);
+  background: rgba(22, 18, 13, 0.5);
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  animation: room-hint-in 500ms var(--ease) both;
+}
+@keyframes room-hint-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+}
+.room-hint-key {
+  font-family: var(--doc);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--key-hot);
+  background: rgba(240, 226, 204, 0.1);
+  border: 1px solid var(--edge-lit);
+  border-radius: 5px;
+  padding: 2px 7px;
+}
+.room-hint-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--stone);
+}
+
+/* The caption footer: progress beads + a whisper-quiet advance hint. No buttons live here. */
+.say-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+.say-beads {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.say-bead {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--paper-3);
+  transition: background var(--t-state) var(--ease), transform var(--t-state) var(--ease);
+}
+.say-bead--past {
+  background: var(--oak-lit);
+}
+.say-bead--here {
+  background: var(--interactive);
+  transform: scale(1.35);
+}
+.say-foot-hint {
+  font-family: var(--doc);
+  font-size: 0.64rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--stone);
 }

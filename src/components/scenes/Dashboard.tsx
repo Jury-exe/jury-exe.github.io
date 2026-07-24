@@ -2,6 +2,7 @@ import { juryOutcome } from "../../engine/jurors";
 import { buildFinalReport } from "../../engine/scoring";
 import { useGame } from "../../store/GameContext";
 import { evidenceById } from "../../store/selectors";
+import { downloadSession, getSession } from "../../telemetry/telemetry";
 import { useShellNav } from "../App";
 import { VerdictSeal } from "../art/VerdictSeal";
 
@@ -86,6 +87,10 @@ export function Dashboard() {
           <p className="stat-value">{report.wrongPresents}</p>
           <p className="stat-label">Wrong exhibits presented</p>
         </div>
+        <div className="stat">
+          <p className="stat-value">{state.standing}</p>
+          <p className="stat-label">Standing with the room</p>
+        </div>
       </div>
 
       <dl className="report">
@@ -148,6 +153,13 @@ export function Dashboard() {
         <button type="button" className="btn" onClick={returnToMenu}>
           Return to the menu
         </button>
+        {/* §1.1 — the coordinator's copy of this run's behavioural data. localStorage is the
+            source of truth; this is the export. Shown only when a study session exists. */}
+        {getSession() && (
+          <button type="button" className="btn btn--ghost" onClick={downloadSession}>
+            Export run data (JSON)
+          </button>
+        )}
       </div>
     </section>
   );

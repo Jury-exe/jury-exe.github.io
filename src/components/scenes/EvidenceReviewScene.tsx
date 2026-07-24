@@ -3,10 +3,13 @@ import { useGame } from "../../store/GameContext";
 import { evidenceById } from "../../store/selectors";
 import type { EvidenceReviewScene as EvidenceReviewSceneData } from "../../types/case";
 import { ExhibitArt } from "../art/ExhibitArt";
+import { ExhibitInspector } from "./ExhibitInspector";
 
 /**
  * Inspect exhibits and put them in your hands. Opening an item discovers it — an exhibit
- * you never opened is one you cannot present against a witness later.
+ * you never opened is one you cannot present against a witness later. Opening a card doesn't
+ * just print a paragraph: it hands you the loupe (magnify, drop marks, turn the object over in
+ * 3D) so evidence is something you physically work, not a caption you click past.
  */
 export function EvidenceReviewScene({ scene }: { scene: EvidenceReviewSceneData }) {
   const { state, caseFile, dispatch } = useGame();
@@ -56,20 +59,10 @@ export function EvidenceReviewScene({ scene }: { scene: EvidenceReviewSceneData 
         })}
       </div>
 
-      {opened && (
-        <article className="readout exhibit-open">
-          <div className="exhibit-art" aria-hidden="true">
-            <ExhibitArt item={opened} />
-          </div>
-          <div className="exhibit-open-body">
-            <h3>{opened.name}</h3>
-            <p>{opened.detail}</p>
-            {opened.reliability !== undefined && (
-              <p className="readout-meta">Reliability of source: {opened.reliability}%</p>
-            )}
-          </div>
-        </article>
-      )}
+      {/* The loupe. Opening a card hands the exhibit to the player: magnify it, drop numbered
+          marks on what bothers them, or turn it over in 3D — the hands-on register the jury-room
+          ask needs. Portalled over the whole frame; closing sets it back down. */}
+      {opened && <ExhibitInspector item={opened} onClose={() => setOpenId(null)} />}
 
       <div className="actions actions--sticky">
         <button

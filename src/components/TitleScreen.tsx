@@ -12,11 +12,15 @@ export function TitleScreen({
   onBegin,
   onHowTo,
   onCredits,
+  onNewSession,
 }: {
   caseFile: CaseFile;
   onBegin: () => void;
   onHowTo: () => void;
   onCredits: () => void;
+  /** Present only once a consented session exists — clears it and returns to onboarding, the one
+   *  sanctioned way back to the consent form and demographics survey. */
+  onNewSession?: () => void;
 }) {
   return (
     <main className="title fade-in">
@@ -42,6 +46,11 @@ export function TitleScreen({
           <button type="button" className="btn btn--ghost menu-btn" onClick={onCredits}>
             Credits
           </button>
+          {onNewSession && (
+            <button type="button" className="btn btn--ghost menu-btn menu-btn--minor" onClick={onNewSession}>
+              Start a new session (re-do consent &amp; survey)
+            </button>
+          )}
         </nav>
 
         <p className="title-foot">

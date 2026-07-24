@@ -26,15 +26,20 @@ export function CaseBoard({ scene }: { scene: CaseBoardScene }) {
   const board = discoveredEvidence(state, caseFile);
   const taken = state.leadsTaken;
 
-  const spentHere = scene.leads.filter((l) => taken.includes(l.id)).length;
-  const remaining = Math.max(0, scene.sessions - spentHere);
+  // Triage (§3.2). `sessions` is the budget for *optional* threads only — required leads are
+  // always available and free, so a player can never spend themselves into a soft-lock, but the
+  // optional leads they don't chase are genuinely gone and the debrief names them. This is what
+  // turns the board from a forced checklist into a real choice about what NOT to look at.
+  const spentOptional = scene.leads.filter((l) => !l.required && taken.includes(l.id)).length;
+  const remaining = Math.max(0, scene.sessions - spentOptional);
 
+  const flagOk = (l: BoardLead) => !l.requiresFlag || state.flags[l.requiresFlag];
   const available = scene.leads.filter(
-    (l) => !taken.includes(l.id) && (!l.requiresFlag || state.flags[l.requiresFlag]),
+    (l) => !taken.includes(l.id) && flagOk(l) && (l.required || remaining > 0),
   );
-  const outstandingRequired = scene.leads.filter((l) => l.required && !taken.includes(l.id));
+  const outstandingRequired = scene.leads.filter((l) => l.required && !taken.includes(l.id) && flagOk(l));
 
-  // The board releases the player when they are out of sessions, but never while a required
+  // The board releases the player when the optional budget is spent, but never while a required
   // lead is still on it — a required thread is one the trial cannot proceed without.
   const canLeave = remaining === 0 && outstandingRequired.length === 0;
 
@@ -75,10 +80,12 @@ export function CaseBoard({ scene }: { scene: CaseBoardScene }) {
       <header className="scene-head">
         <h2>{scene.title}</h2>
         <p className="scene-phase">
-          {remaining > 0 ? (
+          {outstandingRequired.length > 0 ? (
+            <>Two threads the trial cannot skip are still open.</>
+          ) : remaining > 0 ? (
             <>
-              <strong>{remaining}</strong> {remaining === 1 ? "session" : "sessions"} before court
-              resumes
+              <strong>{remaining}</strong> {remaining === 1 ? "session" : "sessions"} left to chase
+              — the rest you will not get to
             </>
           ) : (
             "Court resumes. What you did not chase, you do not get."
@@ -115,23 +122,18 @@ export function CaseBoard({ scene }: { scene: CaseBoardScene }) {
 
       <p className="prompt">{scene.prompt}</p>
 
-      {remaining > 0 && (
+      {available.length > 0 && (
         <ul className="leads">
           {available.map((lead) => (
             <li key={lead.id}>
               <LeadCard lead={lead} onTake={() => dispatch({ type: "TAKE_LEAD", leadId: lead.id, sceneId: lead.sceneId })} />
             </li>
           ))}
-          {available.length === 0 && (
-            <li>
-              <p className="board-empty">No leads open right now. Return to court.</p>
-            </li>
-          )}
         </ul>
       )}
 
       {/* Spent leads stay visible, struck through — the board is a record of what you chose. */}
-      {spentHere > 0 && (
+      {scene.leads.some((l) => taken.includes(l.id)) && (
         <ul className="leads leads--spent">
           {scene.leads
             .filter((l) => taken.includes(l.id))

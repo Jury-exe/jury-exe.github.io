@@ -992,11 +992,14 @@ export const brooksCase: CaseFile = {
       type: "case_board",
       title: "The Jury Room",
       next: "scene_closing",
-      sessions: 6,
+      // §3.2 triage: Lena and Cole are the case's spine and stay required. Of the other four
+      // threads you get to chase two — the two you leave on the board you do not get back, and
+      // the debrief will name them. Order still matters; scarcity now does too.
+      sessions: 2,
       prompt:
-        "Six people are waiting to be called. You decide who goes first — and you will hear " +
-        "every one of them, so the only thing you are choosing is what you know when you " +
-        "walk into each room.",
+        "Six people could be called. Two you must hear. Of the other four you have time for " +
+        "two — the rest stay on the board. What you walk into each room already knowing is the " +
+        "only thing you are choosing.",
       leads: [
         {
           id: "lead_lena",
@@ -1008,10 +1011,9 @@ export const brooksCase: CaseFile = {
         },
         {
           id: "lead_marcus",
-          label: "Call Marcus Webb",
+          label: "Call Marcus Reed",
           note: "Building security. Owns the footage, the access log, and the gaps in both.",
           sceneId: "scene_marcus_direct",
-          required: true,
           connects: ["ev_hallway_footage", "ev_access_log", "ev_maintenance_log"],
         },
         {
@@ -1019,7 +1021,6 @@ export const brooksCase: CaseFile = {
           label: "Call Dr. Shah",
           note: "Forensics. Can tell you when she died, and how little that narrows it down.",
           sceneId: "scene_shah_direct",
-          required: true,
           connects: ["ev_forensics", "ev_autopsy"],
         },
         {
@@ -1035,7 +1036,6 @@ export const brooksCase: CaseFile = {
           label: "Call Richard Vale",
           note: "The story she was chasing. Has a contract, a calendar, and a reason to want it buried.",
           sceneId: "scene_vale_direct",
-          required: true,
           connects: ["ev_northstar_contract", "ev_calendar_entry", "ev_vale_folder"],
         },
         {
@@ -1043,7 +1043,6 @@ export const brooksCase: CaseFile = {
           label: "Call Evan Brooks",
           note: "The accused, taking the stand against his own counsel's advice.",
           sceneId: "scene_evan_direct",
-          required: true,
           connects: ["ev_evan_message", "ev_message_thread"],
         },
       ],
@@ -1145,7 +1144,6 @@ export const brooksCase: CaseFile = {
       next: "scene_lena_question",
       testimonyId: "test_lena",
       allowBiasFlag: true,
-      allowCredibilityRating: false,
     },
     {
       id: "scene_lena_question",
@@ -1378,7 +1376,6 @@ export const brooksCase: CaseFile = {
       next: "scene_marcus_question",
       testimonyId: "test_marcus",
       allowBiasFlag: true,
-      allowCredibilityRating: false,
     },
     {
       id: "scene_marcus_question",
@@ -1567,7 +1564,6 @@ export const brooksCase: CaseFile = {
       next: "scene_shah_recon",
       testimonyId: "test_shah",
       allowBiasFlag: true,
-      allowCredibilityRating: false,
     },
     {
       id: "scene_shah_recon",
@@ -1698,7 +1694,6 @@ export const brooksCase: CaseFile = {
       next: "scene_cole_balance",
       testimonyId: "test_cole",
       allowBiasFlag: true,
-      allowCredibilityRating: false,
     },
     {
       id: "scene_cole_balance",
@@ -1891,7 +1886,6 @@ export const brooksCase: CaseFile = {
       next: "scene_vale_question",
       testimonyId: "test_vale",
       allowBiasFlag: true,
-      allowCredibilityRating: false,
     },
     {
       id: "scene_vale_question",
@@ -2098,13 +2092,12 @@ export const brooksCase: CaseFile = {
       next: "scene_evan_question",
       testimonyId: "test_evan",
       allowBiasFlag: false,
-      allowCredibilityRating: false,
     },
     {
       id: "scene_evan_question",
       type: "jury_question",
       title: "Jury Question",
-      next: "scene_board",
+      next: "scene_evan_assess",
       witnessId: "wit_evan",
       allowed: 2,
       options: [
@@ -2155,6 +2148,17 @@ export const brooksCase: CaseFile = {
           ],
         },
       ],
+    },
+    // §3.1 — the defendant gets a credibility read too. Evan is the single most interesting
+    // judgment in the case (a man who admits he lied, on the stand against counsel's advice),
+    // and his authored `baselineCredibility: 55` was unreachable by scoring until this scene
+    // existed. Placed after his jury questions, before the board releases the player.
+    {
+      id: "scene_evan_assess",
+      type: "witness_assessment",
+      title: "Evan Brooks",
+      next: "scene_board",
+      witnessId: "wit_evan",
     },
 
     // ---------------------------------------------------------------- Closing
@@ -2466,6 +2470,14 @@ export const brooksCase: CaseFile = {
       type: "reveal",
       title: "What Actually Happened",
       next: "scene_report",
+      // WRITER NOTE (§3.1 / §5.2.2 true-culprit reveal): naming Vale as the definite killer
+      // quietly teaches "acquit because you can point to someone else" — which contradicts the
+      // very instruction the game gives (you need NOT identify another perpetrator). For the
+      // study, at least one case should leave the truth genuinely unresolved. Two options, both
+      // authored here rather than in code (see docs/RESEARCH.md §2.1):
+      //   (a) soften these paragraphs so Vale is the strongest unproven possibility, not a fact;
+      //   (b) counterbalance Brooks with the guilt-correct case (content/cases/guilt.ts) whose
+      //       reveal deliberately does NOT hand the player a tidy alternative culprit.
       paragraphs: [
         "Richard Vale killed Maya Chen.",
         "He learned that she had copied records showing Northstar's payment was tied to the delay of her own report. He raised the false alarm with an internal maintenance request, let himself in through the service door with a key that writes to no log, and waited for Evan to leave.",
