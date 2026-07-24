@@ -116,7 +116,6 @@ export const mvpCase: CaseFile = {
       next: "scene_verdict",
       testimonyId: "test_calloway",
       allowBiasFlag: true,
-      allowCredibilityRating: true,
     },
     {
       id: "scene_verdict",

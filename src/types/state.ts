@@ -29,6 +29,24 @@ export interface GameState {
   flags: Record<string, boolean>;
   metrics: Metrics;
 
+  /**
+   * Independent case vectors — §2.1. The single `confidence[defendant]` scalar makes gameplay
+   * monotonic: every contradiction pushes one number one way, so the game telegraphs its own
+   * answer and two different readings of the case collapse to the same band. A vector lets a
+   * case track competing structures — e.g. `guilt_evidence` vs `doubt_evidence`, or a
+   * `theory_brooks` against a `theory_vale` — so the verdict becomes a judgment over a
+   * *structured* case rather than a threshold on one bar. Authors emit `adjustVector`; a case
+   * that never does simply leaves this empty and keeps the scalar behaviour.
+   */
+  caseVectors: Record<string, number>; // vector name -> signed accumulator (unclamped)
+
+  /**
+   * The player's standing with the room — §3.2. A wrong objection is supposed to cost
+   * something; without a cost the objection puzzle collapses into "try exhibits until one
+   * sticks". Starts at 100 and decays on each wrong `PRESENT_EVIDENCE`. Surfaced in the debrief.
+   */
+  standing: number; // 0-100
+
   // --- Fields beyond DATA_MODEL.md §2 ---
   // The doc's GameState has no home for these, but the engine cannot work without them:
   //   revealedStatements -> the `revealStatement` Effect had nowhere to write.

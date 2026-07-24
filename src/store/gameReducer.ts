@@ -28,10 +28,19 @@ export function initialState(caseFile: CaseFile): GameState {
     questionsAsked: [],
     leadsTaken: [],
     missedStatements: [],
+    caseVectors: {},
+    standing: 100,
   };
 }
 
 const clamp = (n: number, lo = 0, hi = 100) => Math.min(hi, Math.max(lo, n));
+
+/**
+ * The room's patience for a wrong objection — §3.2. A misplaced accusation always costs
+ * standing, even when the author wrote no `onWrongPresent`, so guessing is never free. A case
+ * can stack a larger, bespoke penalty (locked line, doubt decay) on top via `onWrongPresent`.
+ */
+const WRONG_PRESENT_STANDING_PENALTY = 8;
 
 /**
  * The ONLY place GameState changes. Pure (state, action) => state, so it is
@@ -69,6 +78,7 @@ export function gameReducer(state: GameState, action: Action, caseFile: CaseFile
       const penalised = applyEffects(state, stmt.onWrongPresent ?? []);
       return {
         ...penalised,
+        standing: clamp(penalised.standing - WRONG_PRESENT_STANDING_PENALTY),
         metrics: { ...penalised.metrics, wrongPresents: penalised.metrics.wrongPresents + 1 },
       };
     }

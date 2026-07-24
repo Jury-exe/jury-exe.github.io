@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useGame } from "../store/GameContext";
+import { useStageFocus } from "../store/StageFocus";
 import { characterById } from "../store/selectors";
 import type { DialogueLine } from "../types/case";
 import { Portrait } from "./Portrait";
@@ -16,7 +17,6 @@ import { Portrait } from "./Portrait";
  */
 
 const CHAR_MS = 16; // typing cadence; a line lands in well under a second
-const AUTO_HOLD_MS = 1100; // beat between lines when the player hands over the pacing
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);
@@ -40,12 +40,15 @@ export function Dialogue({
   completeLabel?: string;
 }) {
   const { caseFile } = useGame();
+  const { setFocus } = useStageFocus();
   const [index, setIndex] = useState(0);
   const [typed, setTyped] = useState(0);
-  const [auto, setAuto] = useState(false);
-  const [recordOpen, setRecordOpen] = useState(false);
   const reduced = usePrefersReducedMotion();
-  const recordEnd = useRef<HTMLDivElement>(null);
+
+  // The typing interval lives in a ref so a skip (Space while a line is still typing) can stop it
+  // dead. Without this, the interval kept ticking after the skip and wrote the half-typed count
+  // back over the completed line — the text visibly rewound and re-typed, which read as a glitch.
+  const intervalRef = useRef<number | null>(null);
 
   const line: DialogueLine | undefined = lines[index];
   const text = line?.text ?? "";
@@ -67,8 +70,14 @@ export function Dialogue({
   // A new script is a new scene: rewind the stand.
   useEffect(() => {
     setIndex(0);
-    setRecordOpen(false);
   }, [lines]);
+
+  // Tell the courtroom who holds the floor, so the key light and the nameplate find them and the
+  // line reads in the caption bar. Action lines (stage directions) leave the room quiet.
+  useEffect(() => {
+    setFocus(isAction ? null : (line?.speakerId ?? null), isAction ? null : text);
+  }, [index, isAction, line?.speakerId, text, setFocus]);
+  useEffect(() => () => setFocus(null), [setFocus]);
 
   // Type the current line. Keyed on the index as well as the text, so two consecutive lines
   // that happen to read the same still each get typed rather than the second appearing whole.
@@ -83,29 +92,33 @@ export function Dialogue({
     const id = window.setInterval(() => {
       n += 1;
       setTyped(n);
-      if (n >= text.length) window.clearInterval(id);
+      if (n >= text.length) {
+        window.clearInterval(id);
+        intervalRef.current = null;
+      }
     }, CHAR_MS);
+    intervalRef.current = id;
     return () => window.clearInterval(id);
   }, [text, index, reduced]);
 
   const advance = useCallback(() => {
     if (typing) {
-      setTyped(text.length); // first press completes the line, the way VNs have trained players
+      // First press completes the line, the way VNs have trained players. Kill the typing
+      // interval first, or its next tick would overwrite the full text with the partial count.
+      if (intervalRef.current !== null) {
+        window.clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+      setTyped(text.length);
       return;
     }
     if (isLast) onComplete();
     else setIndex((i) => i + 1);
   }, [typing, text.length, isLast, onComplete]);
 
-  // Hands-off pacing: hold a beat after each finished line, then move on. Stops at the last line
-  // so the scene never advances itself out from under the player.
-  useEffect(() => {
-    if (!auto || typing || isLast) return;
-    const id = window.setTimeout(() => setIndex((i) => i + 1), AUTO_HOLD_MS);
-    return () => window.clearTimeout(id);
-  }, [auto, typing, isLast, index]);
-
-  // Space and Enter advance, the way every visual novel has trained the player to expect.
+  // Advance from the world itself: Space/Enter, and a plain click in the 3D room (which the
+  // walkable stage forwards as a `jxe-advance` event). The caption bar carries no buttons —
+  // you drive the testimony from inside the courtroom, never by reaching out to a control.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== " " && e.key !== "Enter") return;
@@ -113,13 +126,14 @@ export function Dialogue({
       e.preventDefault();
       advance();
     };
+    const onWorld = () => advance();
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("jxe-advance", onWorld);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("jxe-advance", onWorld);
+    };
   }, [advance]);
-
-  useEffect(() => {
-    if (recordOpen) recordEnd.current?.scrollIntoView({ block: "end" });
-  }, [recordOpen, index]);
 
   return (
     <div className="dialogue">
@@ -169,77 +183,16 @@ export function Dialogue({
         </div>
       </div>
 
-      <div className="actions actions--stand">
-        <button type="button" className="btn btn--primary" onClick={advance}>
-          {typing ? "Skip line" : isLast ? completeLabel : "Next"}
-        </button>
-
-        {!isLast && (
-          <button
-            type="button"
-            className="btn btn--ghost"
-            onClick={() => {
-              setAuto(false);
-              setIndex(lines.length - 1);
-            }}
-          >
-            Skip to end
-          </button>
-        )}
-
-        <button
-          type="button"
-          className="btn btn--ghost"
-          aria-pressed={auto}
-          onClick={() => setAuto((a) => !a)}
-        >
-          {auto ? "Auto on" : "Auto"}
-        </button>
-
-        <button
-          type="button"
-          className="btn btn--ghost"
-          aria-expanded={recordOpen}
-          onClick={() => setRecordOpen((o) => !o)}
-        >
-          Record
-        </button>
-
-        <span className="counter">
-          {index + 1} / {lines.length}
+      {/* No buttons: the caption is text only. Progress reads as beads, and advancing happens in
+          the room — click anywhere, or press Space. */}
+      <div className="say-foot" aria-hidden="true">
+        <span className="say-beads">
+          {lines.map((_, i) => (
+            <span key={i} className={`say-bead ${i === index ? "say-bead--here" : ""} ${i < index ? "say-bead--past" : ""}`} />
+          ))}
         </span>
+        <span className="say-foot-hint">{isLast ? completeLabel : "Click or press Space"}</span>
       </div>
-
-      {recordOpen && (
-        <div className="record" role="log">
-          <p className="record-head">The record so far</p>
-          <ol className="transcript transcript--compact">
-            {lines.slice(0, index + 1).map((l, i) => {
-              const s = l.speakerId ? characterById(caseFile, l.speakerId) : undefined;
-              if (l.action || !s) {
-                return (
-                  <li key={i} className="line line--action">
-                    <p>{l.text}</p>
-                  </li>
-                );
-              }
-              return (
-                <li key={i} className={`line line--${s.side}`}>
-                  <Portrait id={l.speakerId} size="sm" />
-                  <div>
-                    <p className="line-speaker">
-                      {s.name}
-                      <span className="line-role">{s.role}</span>
-                    </p>
-                    <p className="line-text">{l.text}</p>
-                  </div>
-                </li>
-              );
-            })}
-            <div ref={recordEnd} />
-          </ol>
-        </div>
-      )}
     </div>
   );
 }

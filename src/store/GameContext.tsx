@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useMemo, useReducer } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef } from "react";
 import type { ReactNode } from "react";
+import { logEvent, onSceneTransition, updateMeta } from "../telemetry/telemetry";
 import type { CaseFile } from "../types/case";
 import type { GameState } from "../types/state";
 import type { Action } from "./actions";
@@ -20,8 +21,29 @@ export function GameProvider({ caseFile, children }: { caseFile: CaseFile; child
     [caseFile],
   );
 
-  const [state, dispatch] = useReducer(reducer, caseFile, initialState);
-  const value = useMemo(() => ({ state, caseFile, dispatch }), [state, caseFile]);
+  const [state, rawDispatch] = useReducer(reducer, caseFile, initialState);
+
+  // Telemetry middleware (§1.1). The reducer is the single mutation point, so wrapping dispatch
+  // captures every decision with a timestamp and the scene it happened in. Actions carry only
+  // content ids and player choices — no PII, and never the answer key.
+  const sceneRef = useRef(state.currentSceneId);
+  const dispatch = useCallback((action: Action) => {
+    const { type, ...payload } = action;
+    logEvent(type, payload, sceneRef.current);
+    rawDispatch(action);
+  }, []);
+
+  // Attach the case id to the session once, and log scene transitions as their own batch
+  // boundary (the natural point at which a network sink would flush).
+  useEffect(() => updateMeta({ caseId: caseFile.id }), [caseFile.id]);
+  useEffect(() => {
+    if (state.currentSceneId !== sceneRef.current) {
+      sceneRef.current = state.currentSceneId;
+      onSceneTransition(state.currentSceneId);
+    }
+  }, [state.currentSceneId]);
+
+  const value = useMemo(() => ({ state, caseFile, dispatch }), [state, caseFile, dispatch]);
 
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
 }

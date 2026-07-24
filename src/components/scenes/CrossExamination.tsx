@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { currentStatement, getTestimony, statementCount } from "../../engine/sceneMachine";
 import { useGame } from "../../store/GameContext";
+import { useStageFocus } from "../../store/StageFocus";
 import { discoveredEvidence, witnessById } from "../../store/selectors";
+import { logEvent } from "../../telemetry/telemetry";
 import type { CrossExaminationScene } from "../../types/case";
 import { ExhibitArt } from "../art/ExhibitArt";
 import { Portrait } from "../Portrait";
@@ -39,6 +41,7 @@ const URGENT_FRACTION = 0.32;
 
 export function CrossExamination({ scene }: { scene: CrossExaminationScene }) {
   const { state, caseFile, dispatch } = useGame();
+  const { setFocus } = useStageFocus();
   const [pressed, setPressed] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false);
   const [miss, setMiss] = useState<string | null>(null);
@@ -58,6 +61,32 @@ export function CrossExamination({ scene }: { scene: CrossExaminationScene }) {
   const [urgentNow, setUrgentNow] = useState(false);
   const [streak, setStreak] = useState(0);
   const [flash, setFlash] = useState<"hit" | "miss" | null>(null);
+
+  /**
+   * The clock does not arm until the player says they are ready — §1.3. The old version
+   * started the fuse on mount, so arriving from the static evidence locker into a live clock
+   * burned the first (often required) contradiction before the player understood the mechanic,
+   * injecting UI-transition noise straight into the primary behavioural measure. A "witness
+   * sworn — begin" gate makes the first line as fair as every other one. Armed once per scene.
+   */
+  const [armed, setArmed] = useState(false);
+
+  /**
+   * Reduced motion opens the objection window forever — the clock is motion-driven tension and
+   * a player who asked for less of it gets an untimed read. §2.3: that is a *different* game, so
+   * it must be a logged, controlled condition, not a silent between-subjects confound. Detected
+   * once and recorded (also recorded on the session at onboarding via `timingMode`).
+   */
+  const untimed = useMemo(
+    () =>
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    [],
+  );
+
+  /** When the live window on the current line opened — for time-to-object / time-to-miss. */
+  const lineStartRef = useRef<number>(0);
 
   const testimony = getTestimony(caseFile, scene.testimonyId);
   const stmt = currentStatement(state, caseFile, scene.testimonyId);
@@ -88,8 +117,13 @@ export function CrossExamination({ scene }: { scene: CrossExaminationScene }) {
     if (!stmt) return;
     setFlash("miss");
     setStreak(0);
+    logEvent(
+      "objection.timeout",
+      { statementId: stmt.id, catchable: stmt.contradictedByEvidenceIds.length > 0, windowMs },
+      scene.id,
+    );
     dispatch({ type: "MISS_STATEMENT", testimonyId: scene.testimonyId, statementId: stmt.id });
-  }, [dispatch, scene.testimonyId, stmt]);
+  }, [dispatch, scene.id, scene.testimonyId, stmt, windowMs]);
 
   /**
    * The clock. Driven by wall-clock deltas rather than by counting ticks, so a backgrounded
@@ -98,11 +132,14 @@ export function CrossExamination({ scene }: { scene: CrossExaminationScene }) {
    * it left off at rather than from where the wall clock has drifted to.
    */
   useEffect(() => {
-    if (!live || frozen || windowMs === 0) return;
+    // The window on a live line only opens once the player has armed the scene (§1.3).
+    if (!armed || !live || frozen || windowMs === 0) return;
 
-    // Respect a reduced-motion preference as a reduced-pressure preference too: the clock is
-    // motion-driven tension, and a player who has asked for less of that gets an open window.
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Reduced motion == untimed read. The window simply never closes; recorded as a controlled
+    // condition (§2.3) rather than silently changing the independent variable.
+    if (untimed) return;
+
+    lineStartRef.current = performance.now();
 
     let raf = 0;
     let last = performance.now();
@@ -133,7 +170,7 @@ export function CrossExamination({ scene }: { scene: CrossExaminationScene }) {
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [live, frozen, windowMs, expire, index, scene.testimonyId]);
+  }, [armed, untimed, live, frozen, windowMs, expire, index, scene.testimonyId]);
 
   // Objection is the game's one accusatory act, so it gets the keyboard shortcut a player
   // will actually reach for under pressure.
@@ -155,6 +192,13 @@ export function CrossExamination({ scene }: { scene: CrossExaminationScene }) {
     return () => window.clearTimeout(id);
   }, [flash]);
 
+  // The sworn witness holds the floor for the whole cross — keep the box lit on them and their
+  // live line mirrored into the caption bar.
+  useEffect(() => {
+    setFocus(testimony?.witnessId ?? null, stmt?.text ?? null);
+  }, [testimony?.witnessId, stmt?.text, setFocus]);
+  useEffect(() => () => setFocus(null), [setFocus]);
+
   if (!testimony || !stmt) {
     return <p className="error">Missing testimony "{scene.testimonyId}".</p>;
   }
@@ -171,6 +215,18 @@ export function CrossExamination({ scene }: { scene: CrossExaminationScene }) {
     setMiss(hit ? null : "That document does not touch this line. The room notices.");
     setFlash(hit ? "hit" : "miss");
     setStreak((s) => (hit ? s + 1 : 0));
+    // Time-to-object is a mechanism variable (§4/§5): how long belief revision took, not just
+    // whether it landed. Zero when the read was untimed.
+    logEvent(
+      "objection.present",
+      {
+        statementId: stmt.id,
+        evidenceId,
+        hit,
+        timeToObjectMs: untimed || !lineStartRef.current ? null : Math.round(performance.now() - lineStartRef.current),
+      },
+      scene.id,
+    );
     dispatch({ type: "PRESENT_EVIDENCE", testimonyId: scene.testimonyId, evidenceId });
   };
 
@@ -326,6 +382,33 @@ export function CrossExamination({ scene }: { scene: CrossExaminationScene }) {
               </div>
               <button type="button" className="btn btn--ghost" onClick={() => setBoardOpen(false)}>
                 Withdraw
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )}
+
+      {/* The ready-beat (§1.3). Testimony does not go live until the player says so, so the
+          first line is as fair as every other. Portalled over the room like the freeze-frame. */}
+      {!armed &&
+        createPortal(
+          <div className="board-scrim board-scrim--sworn" role="dialog" aria-modal="true" aria-label="Begin cross-examination">
+            <div className="sworn-gate">
+              <p className="sworn-oath">THE WITNESS IS SWORN</p>
+              <p className="sworn-copy">
+                {untimed
+                  ? "Testimony will play without a clock. Object whenever a line contradicts what you hold."
+                  : "Each line has an objection window. Once it closes, the line stands. Take your time — the clock does not start until you begin."}
+              </p>
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => {
+                  setArmed(true);
+                  logEvent("objection.armed", { timingMode: untimed ? "untimed" : "timed" }, scene.id);
+                }}
+              >
+                Begin cross-examination
               </button>
             </div>
           </div>,
