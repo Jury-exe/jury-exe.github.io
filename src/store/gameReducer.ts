@@ -26,10 +26,39 @@ export function initialState(caseFile: CaseFile): GameState {
     statementIndex: {},
     choices: {},
     questionsAsked: [],
+    leadsTaken: [],
+    missedStatements: [],
+    sceneRecords: [],
+    readSceneRecords: [],
+    caseVectors: {},
+    standing: 100,
+    documentMarks: {},
+    highlightedFields: [],
+    comparisonRecords: [],
+    playerTimeline: [],
+    reasoningCards: [],
+    caseTheories: (caseFile.theorySeeds ?? []).map((theory) => ({
+      id: theory.id,
+      title: theory.title,
+      summary: theory.summary,
+      supportingEvidenceIds: [],
+      contradictingEvidenceIds: [],
+      assumptions: [],
+      unansweredQuestions: [],
+    })),
+    activeTheoryId: caseFile.theorySeeds?.[0]?.id,
+    beliefHistory: [],
   };
 }
 
 const clamp = (n: number, lo = 0, hi = 100) => Math.min(hi, Math.max(lo, n));
+
+/**
+ * The room's patience for a wrong objection — §3.2. A misplaced accusation always costs
+ * standing, even when the author wrote no `onWrongPresent`, so guessing is never free. A case
+ * can stack a larger, bespoke penalty (locked line, doubt decay) on top via `onWrongPresent`.
+ */
+const WRONG_PRESENT_STANDING_PENALTY = 8;
 
 /**
  * The ONLY place GameState changes. Pure (state, action) => state, so it is
@@ -40,11 +69,7 @@ export function gameReducer(state: GameState, action: Action, caseFile: CaseFile
     case "ADVANCE_SCENE": {
       const target = action.sceneId ?? getScene(caseFile, state.currentSceneId)?.next;
       if (!target) return state; // terminal scene — nothing to advance to
-      const scene = getScene(caseFile, target);
-      const entered = { ...state, currentSceneId: target };
-      // A scene's onEnter fires once, on arrival. Effects that jump elsewhere would
-      // fight the transition, so scenes never author goToScene in onEnter.
-      return scene?.type === "courtroom" ? applyEffects(entered, scene.onEnter) : entered;
+      return { ...state, currentSceneId: target };
     }
 
     case "APPLY_EFFECTS":
@@ -67,6 +92,7 @@ export function gameReducer(state: GameState, action: Action, caseFile: CaseFile
       const penalised = applyEffects(state, stmt.onWrongPresent ?? []);
       return {
         ...penalised,
+        standing: clamp(penalised.standing - WRONG_PRESENT_STANDING_PENALTY),
         metrics: { ...penalised.metrics, wrongPresents: penalised.metrics.wrongPresents + 1 },
       };
     }
@@ -99,6 +125,182 @@ export function gameReducer(state: GameState, action: Action, caseFile: CaseFile
         statementIndex: { ...state.statementIndex, [action.testimonyId]: Math.max(index - 1, 0) },
       };
     }
+
+    /**
+     * The objection window closed on a line. Records the miss and advances past it in one
+     * step, because the clock running out IS the advance — there is no state in which a
+     * player sits on an expired statement.
+     *
+     * A line already broken can't be missed, and a miss is only worth recording once (the
+     * cursor can return to an earlier line when the player walks the record back).
+     */
+    case "MISS_STATEMENT": {
+      const index = state.statementIndex[action.testimonyId] ?? 0;
+      const last = statementCount(caseFile, action.testimonyId) - 1;
+      const advanced = {
+        ...state,
+        statementIndex: {
+          ...state.statementIndex,
+          [action.testimonyId]: Math.min(index + 1, Math.max(last, 0)),
+        },
+      };
+
+      if (
+        state.contradictionsFound.includes(action.statementId) ||
+        state.missedStatements.includes(action.statementId)
+      ) {
+        return advanced;
+      }
+
+      return { ...advanced, missedStatements: [...advanced.missedStatements, action.statementId] };
+    }
+
+    case "RECORD_SCENE":
+      return state.sceneRecords.includes(action.sceneId)
+        ? state
+        : { ...state, sceneRecords: [...state.sceneRecords, action.sceneId] };
+
+    case "READ_SCENE_RECORD": {
+      if (state.readSceneRecords.includes(action.sceneId)) return state;
+
+      const scene = getScene(caseFile, action.sceneId);
+      const effects = scene?.type === "courtroom" || scene?.type === "cutscene" ? scene.onEnter : [];
+      const next = applyEffects(state, effects);
+
+      return {
+        ...next,
+        readSceneRecords: [...next.readSceneRecords, action.sceneId],
+      };
+    }
+
+    case "MARK_DOCUMENT": {
+      const existing = state.documentMarks[action.documentId] ?? { documentId: action.documentId };
+      return {
+        ...state,
+        documentMarks: {
+          ...state.documentMarks,
+          [action.documentId]: {
+            ...existing,
+            reviewed: action.reviewed ?? existing.reviewed,
+            pinned: action.pinned ?? existing.pinned,
+            priority: action.priority ?? existing.priority,
+          },
+        },
+      };
+    }
+
+    case "HIGHLIGHT_FIELD":
+      return state.highlightedFields.some((field) => field.fieldId === action.fieldId)
+        ? state
+        : {
+            ...state,
+            highlightedFields: [
+              ...state.highlightedFields,
+              {
+                fieldId: action.fieldId,
+                note: action.note,
+                sourceSceneId: action.sourceSceneId,
+              },
+            ],
+          };
+
+    case "RECORD_COMPARISON": {
+      const nextTimeline = [...state.playerTimeline];
+      const nextDiscovered = [...state.discoveredEvidence];
+      const nextUnlocked = [...state.unlockedTimeline];
+
+      for (const id of action.unlocks ?? []) {
+        if (id.startsWith("ev_") && !nextDiscovered.includes(id)) nextDiscovered.push(id);
+        if (id.startsWith("tl_") && !nextUnlocked.includes(id)) nextUnlocked.push(id);
+        if (id.startsWith("ptl_") && !nextTimeline.some((event) => event.id === id)) {
+          nextTimeline.push({
+            id,
+            title: "Corrected timeline point",
+            startTime: 0,
+            sourceIds: [action.record.leftFieldId, action.record.rightFieldId],
+            certainty: "disputed",
+            isPlayerPlaced: true,
+          });
+        }
+      }
+
+      return {
+        ...state,
+        discoveredEvidence: nextDiscovered,
+        unlockedTimeline: nextUnlocked,
+        playerTimeline: nextTimeline,
+        comparisonRecords: [...state.comparisonRecords, action.record],
+      };
+    }
+
+    case "ADD_PLAYER_TIMELINE_EVENT":
+      return state.playerTimeline.some((event) => event.id === action.event.id)
+        ? state
+        : { ...state, playerTimeline: [...state.playerTimeline, action.event] };
+
+    case "MOVE_PLAYER_TIMELINE_EVENT":
+      return {
+        ...state,
+        playerTimeline: state.playerTimeline.map((event) =>
+          event.id === action.eventId
+            ? { ...event, startTime: action.startTime, endTime: action.endTime }
+            : event,
+        ),
+      };
+
+    case "ADD_REASONING_CARD":
+      if (
+        action.sourceId &&
+        state.reasoningCards.some((card) => card.sourceId === action.sourceId && card.text === action.text)
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        reasoningCards: [
+          ...state.reasoningCards,
+          {
+            id: `card_${state.reasoningCards.length + 1}`,
+            text: action.text,
+            category: action.category,
+            sourceId: action.sourceId,
+          },
+        ],
+      };
+
+    case "MOVE_REASONING_CARD":
+      return {
+        ...state,
+        reasoningCards: state.reasoningCards.map((card) =>
+          card.id === action.cardId ? { ...card, category: action.category } : card,
+        ),
+      };
+
+    case "ADD_THEORY_EVIDENCE":
+      return {
+        ...state,
+        caseTheories: state.caseTheories.map((theory) => {
+          if (theory.id !== action.theoryId) return theory;
+          const key =
+            action.relation === "supporting" ? "supportingEvidenceIds" : "contradictingEvidenceIds";
+          return theory[key].includes(action.evidenceId)
+            ? theory
+            : { ...theory, [key]: [...theory[key], action.evidenceId] };
+        }),
+      };
+
+    case "ADD_THEORY_ASSUMPTION":
+      return {
+        ...state,
+        caseTheories: state.caseTheories.map((theory) =>
+          theory.id === action.theoryId && !theory.assumptions.includes(action.text)
+            ? { ...theory, assumptions: [...theory.assumptions, action.text] }
+            : theory,
+        ),
+      };
+
+    case "RECORD_BELIEF":
+      return { ...state, beliefHistory: [...state.beliefHistory, action.snapshot] };
 
     case "FLAG_BIAS":
       return {
@@ -146,6 +348,22 @@ export function gameReducer(state: GameState, action: Action, caseFile: CaseFile
       if (state.questionsAsked.includes(action.optionId)) return state;
       const next = applyEffects(state, action.effects ?? []);
       return { ...next, questionsAsked: [...next.questionsAsked, action.optionId] };
+    }
+
+    /**
+     * Spend a case-board lead and jump to the scene it opens.
+     *
+     * The route BACK to the board is not stored here — the lead's target scene chain ends
+     * with a `next` the author points at the board, which keeps scene transitions in data
+     * where every other transition in the game lives. This action only records the spend.
+     */
+    case "TAKE_LEAD": {
+      if (state.leadsTaken.includes(action.leadId)) return state;
+      return {
+        ...state,
+        leadsTaken: [...state.leadsTaken, action.leadId],
+        currentSceneId: action.sceneId,
+      };
     }
 
     case "CAST_BALLOT":

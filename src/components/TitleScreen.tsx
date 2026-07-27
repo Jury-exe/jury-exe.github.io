@@ -12,40 +12,52 @@ export function TitleScreen({
   onBegin,
   onHowTo,
   onCredits,
+  onNewSession,
 }: {
   caseFile: CaseFile;
   onBegin: () => void;
   onHowTo: () => void;
   onCredits: () => void;
+  /** Present only once a consented session exists — clears it and returns to onboarding, the one
+   *  sanctioned way back to the consent form and demographics survey. */
+  onNewSession?: () => void;
 }) {
   return (
     <main className="title fade-in">
-      <div className="title-stage">
+      {/* The room fills the viewport and bleeds off every edge. The menu is IN the room, not
+          stacked underneath a picture of one. */}
+      <CourtroomHero className="title-art" />
+      <div className="title-scrim" aria-hidden="true" />
+
+      <div className="title-content">
         <div className="wordmark">
           <p className="wordmark-kicker">The People rest. You do not.</p>
           <h1>JURY.EXE</h1>
           <p className="wordmark-sub">Commonwealth v. Brooks</p>
         </div>
 
-        <CourtroomHero className="title-art" />
+        <nav className="menu" aria-label="Main menu">
+          <button type="button" className="btn btn--primary menu-btn" onClick={onBegin}>
+            Take your seat
+          </button>
+          <button type="button" className="btn menu-btn" onClick={onHowTo}>
+            How the trial works
+          </button>
+          <button type="button" className="btn btn--ghost menu-btn" onClick={onCredits}>
+            Credits
+          </button>
+          {onNewSession && (
+            <button type="button" className="btn btn--ghost menu-btn menu-btn--minor" onClick={onNewSession}>
+              Start a new session (re-do consent &amp; survey)
+            </button>
+          )}
+        </nav>
+
+        <p className="title-foot">
+          You are Juror 6. No one in this room saw the crime — the charge is{" "}
+          {caseFile.charge.toLowerCase()}, and the only question is whether the state proved it.
+        </p>
       </div>
-
-      <nav className="menu" aria-label="Main menu">
-        <button type="button" className="btn btn--primary menu-btn" onClick={onBegin}>
-          Take your seat
-        </button>
-        <button type="button" className="btn menu-btn" onClick={onHowTo}>
-          How the trial works
-        </button>
-        <button type="button" className="btn btn--ghost menu-btn" onClick={onCredits}>
-          Credits
-        </button>
-      </nav>
-
-      <p className="title-foot">
-        You are Juror 6. No one in this room saw the crime — the charge is{" "}
-        {caseFile.charge.toLowerCase()}, and the only question is whether the state proved it.
-      </p>
     </main>
   );
 }

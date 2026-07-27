@@ -1,6 +1,9 @@
 import type {
   CaseFile,
   Character,
+  CaseDocument,
+  DocumentField,
+  DocumentFieldType,
   EvidenceItem,
   Suspect,
   TimelineEntry,
@@ -10,6 +13,92 @@ import type { GameState } from "../types/state";
 
 export function evidenceById(caseFile: CaseFile, id: string): EvidenceItem | undefined {
   return caseFile.evidence.find((e) => e.id === id);
+}
+
+function fieldTypeForText(text: string): DocumentFieldType {
+  if (/\b\d{1,2}:\d{2}\b|\b(?:AM|PM)\b/i.test(text)) return "time";
+  if (/\bOctober\b|\bMonday\b|\bTuesday\b|\bWednesday\b|\bThursday\b|\bFriday\b/i.test(text)) {
+    return "date";
+  }
+  if (/\bStudio|Room|garage|hallway|station|building|office|desk\b/i.test(text)) {
+    return "location";
+  }
+  if (/\bEvan|Maya|Lena|Marcus|Vale|Cole|Shah|Brooks|Northstar\b/i.test(text)) {
+    return "person";
+  }
+  return "ordinary";
+}
+
+function evidenceDocument(item: EvidenceItem): CaseDocument {
+  const fields: DocumentField[] = [
+    {
+      id: `${item.id}:summary`,
+      label: "Filed summary",
+      text: item.summary,
+      fieldType: fieldTypeForText(item.summary),
+      relatedEntityIds: [item.id],
+    },
+    {
+      id: `${item.id}:detail`,
+      label: "Record detail",
+      text: item.detail,
+      fieldType: fieldTypeForText(item.detail),
+      relatedEntityIds: [item.id],
+    },
+  ];
+
+  if (item.reliability !== undefined) {
+    fields.push({
+      id: `${item.id}:reliability`,
+      label: "Reliability",
+      text: `${item.reliability}/100`,
+      fieldType: "measurement",
+      relatedEntityIds: [item.id],
+    });
+  }
+
+  if (item.tags.length > 0) {
+    fields.push({
+      id: `${item.id}:tags`,
+      label: "Tags",
+      text: item.tags.join(", "),
+      fieldType: "ordinary",
+      relatedEntityIds: [item.id],
+    });
+  }
+
+  return {
+    id: `doc_${item.id}`,
+    evidenceId: item.id,
+    title: item.name,
+    documentType: item.type,
+    summary: item.summary,
+    fields,
+  };
+}
+
+export function caseDocuments(caseFile: CaseFile): CaseDocument[] {
+  const authored = caseFile.documents ?? [];
+  const authoredEvidence = new Set(authored.map((doc) => doc.evidenceId).filter(Boolean));
+  const derived = caseFile.evidence
+    .filter((item) => !authoredEvidence.has(item.id))
+    .map(evidenceDocument);
+  return [...authored, ...derived];
+}
+
+export function documentById(caseFile: CaseFile, id: string): CaseDocument | undefined {
+  return caseDocuments(caseFile).find((doc) => doc.id === id);
+}
+
+export function fieldById(
+  caseFile: CaseFile,
+  id: string,
+): { document: CaseDocument; field: DocumentField } | undefined {
+  for (const document of caseDocuments(caseFile)) {
+    const field = document.fields.find((candidate) => candidate.id === id);
+    if (field) return { document, field };
+  }
+  return undefined;
 }
 
 export function witnessById(caseFile: CaseFile, id: string): Witness | undefined {

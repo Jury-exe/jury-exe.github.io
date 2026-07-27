@@ -24,6 +24,20 @@ export function applyEffect(state: GameState, effect: Effect): GameState {
       };
     }
 
+    // §2.1 — independent case vectors. Deliberately NOT clamped to 0-100: a vector is a signed
+    // accumulator of evidence weight, and the rubric compares totals rather than reading a bar.
+    case "adjustVector": {
+      const current = state.caseVectors[effect.vector] ?? 0;
+      return {
+        ...state,
+        caseVectors: { ...state.caseVectors, [effect.vector]: current + effect.delta },
+      };
+    }
+
+    // §3.2 — standing with the room. Clamped like confidence; the debrief reads it back.
+    case "adjustStanding":
+      return { ...state, standing: clamp(state.standing + effect.delta) };
+
     case "unlockEvidence":
       return {
         ...state,

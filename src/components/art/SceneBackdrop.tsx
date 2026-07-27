@@ -1,14 +1,24 @@
 /**
- * Faint environment behind a scene — enough to say "you are in the courtroom / the jury room"
- * without ever competing with the testimony text (§1.2, §4.2's lowest-clutter mandate). It is
- * rendered at low opacity in styles.css, and drawn so the middle band (where the reading happens)
- * stays empty: architecture lives only at the top and bottom edges, in the room's own muted accents
- * (§5.6). Purely decorative, so aria-hidden.
+ * The room behind a scene, drawn as a noir comic panel — now split into depth planes so the
+ * camera can move through it (see SceneStage.tsx).
+ *
+ * The old backdrop was a single flat SVG. The composition intent is unchanged — one hard key
+ * source, real cast shadows thrown away from it, venetian slats breaking the light into bars,
+ * and a value crush down the middle so the architecture never fights the type — but the room
+ * is now authored as three stacked layers (far / mid / near) that a parent parallaxes at
+ * different rates. Far is the light source and the wall; near is the rail the player sits
+ * behind. Nothing here knows it is being moved; it only declares which plane each mass is on.
+ *
+ * Shared gradients and patterns are defined once, in a single hidden <svg> (StageDefs), and
+ * referenced by `url(#id)` from every layer — SVG paint references resolve against the whole
+ * document, so one definition serves all three planes without duplicating them.
+ *
+ * Purely decorative, so every layer is aria-hidden.
  */
 
 export type Backdrop = "courtroom" | "juryroom" | "none";
 
-/** Which room a scene reads as. Evidence review and the debrief stay on clean paper. */
+/** Which room a scene reads as. Evidence review and the debrief stay on a bare dark ground. */
 export function backdropFor(type: string): Backdrop {
   switch (type) {
     case "courtroom":
@@ -28,83 +38,225 @@ export function backdropFor(type: string): Backdrop {
   }
 }
 
-export function SceneBackdrop({ kind }: { kind: Backdrop }) {
-  if (kind === "none") return null;
+/** The shared paint, defined once for the whole stage. */
+export function StageDefs() {
   return (
-    <div className={`stage-bg stage-bg--${kind}`} aria-hidden="true">
+    <svg className="stage-defs" aria-hidden="true" width="0" height="0">
+      <defs>
+        {/* The key light itself — a hard-edged warm shaft that falls off fast. Two stops
+            rather than a smooth ramp, so it reads as a cut beam and not as a glow. */}
+        <linearGradient id="jxeShaft" x1="0" y1="0" x2="0.35" y2="1">
+          <stop offset="0" stopColor="#cfdae4" stopOpacity="0.16" />
+          <stop offset="0.55" stopColor="#cfdae4" stopOpacity="0.05" />
+          <stop offset="1" stopColor="#cfdae4" stopOpacity="0" />
+        </linearGradient>
+
+        {/* Vertical crush: the middle band where the testimony is read gets pulled to near
+            black, which is what keeps the art from ever fighting the type. */}
+        <linearGradient id="jxeCrush" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#1b1e22" stopOpacity="0" />
+          <stop offset="0.42" stopColor="#101317" stopOpacity="0.6" />
+          <stop offset="0.7" stopColor="#101317" stopOpacity="0.6" />
+          <stop offset="1" stopColor="#1b1e22" stopOpacity="0.1" />
+        </linearGradient>
+
+        <linearGradient id="jxeLamp" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#eaf1f7" stopOpacity="0.42" />
+          <stop offset="1" stopColor="#eaf1f7" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+    </svg>
+  );
+}
+
+/** One depth plane: a full-bleed SVG the parent positions and parallaxes. */
+function Plane({ depth, children }: { depth: "far" | "mid" | "near"; children: React.ReactNode }) {
+  return (
+    <div className={`depth depth--${depth}`} aria-hidden="true">
       <svg viewBox="0 0 1200 820" preserveAspectRatio="xMidYMid slice">
-        {kind === "courtroom" ? <Courtroom /> : <JuryRoom />}
+        <g strokeLinecap="round" strokeLinejoin="round">{children}</g>
       </svg>
     </div>
   );
 }
 
 /**
- * The room, drawn in three depth planes so the stage reads as somewhere rather than as a
- * texture: the far wall (windows + seal), the middle (gallery benches receding), and the
- * near bench mass the testimony sits above. The middle band stays clear — architecture lives
- * at the top and bottom edges so nothing competes with the reading (§4.2).
+ * All three planes of a room, plus the value-crush overlay. The parent (SceneStage) wraps
+ * these in a perspective world and moves each plane by its depth; here they are just stacked.
  */
-function Courtroom() {
+export function BackdropLayers({ kind }: { kind: Backdrop }) {
+  if (kind === "none") return null;
+  const planes = kind === "courtroom" ? COURTROOM : JURYROOM;
   return (
-    <g strokeLinecap="round" strokeLinejoin="round">
-      {/* far plane — window bank, light falling through */}
-      <g className="bg-far">
-        {[120, 300, 800, 980].map((x) => (
-          <g key={x}>
-            <rect x={x} y="60" width="120" height="200" rx="58" fill="none" stroke="#9c7a52" strokeWidth="4" />
-            <line x1={x + 60} y1="70" x2={x + 60} y2="250" stroke="#9c7a52" strokeWidth="2" opacity="0.7" />
-            <line x1={x + 8} y1="160" x2={x + 112} y2="160" stroke="#9c7a52" strokeWidth="2" opacity="0.7" />
+    <>
+      <Plane depth="far">{planes.far}</Plane>
+      <Plane depth="mid">{planes.mid}</Plane>
+      <Plane depth="near">{planes.near}</Plane>
+      {/* Applied last, over the architecture, so the reading band is always the darkest part
+          of the frame. Held on its own near-static plane so the value control does not slide
+          off the text column when the camera moves. */}
+      <div className="depth depth--crush" aria-hidden="true">
+        <svg viewBox="0 0 1200 820" preserveAspectRatio="none">
+          <rect x="0" y="0" width="1200" height="820" fill="url(#jxeCrush)" />
+        </svg>
+      </div>
+    </>
+  );
+}
+
+/**
+ * Back-compat single-layer render, kept for any non-parallax caller. The trial uses
+ * BackdropLayers via SceneStage; this collapses the same art onto one flat plane.
+ */
+export function SceneBackdrop({ kind }: { kind: Backdrop }) {
+  if (kind === "none") return null;
+  const planes = kind === "courtroom" ? COURTROOM : JURYROOM;
+  return (
+    <div className={`stage-bg stage-bg--${kind}`} aria-hidden="true">
+      <svg viewBox="0 0 1200 820" preserveAspectRatio="xMidYMid slice">
+        <g strokeLinecap="round" strokeLinejoin="round">
+          {planes.far}
+          {planes.mid}
+          {planes.near}
+          <rect x="0" y="0" width="1200" height="820" fill="url(#jxeCrush)" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+/**
+ * The courtroom at night: a tall window bank on the left throwing barred light across the
+ * floor, the bench and gallery reduced to silhouette masses, and one lit edge on each mass
+ * where the beam catches it. The player is behind the near rail, in the dark.
+ */
+const COURTROOM = {
+  far: (
+    <>
+      {/* --- the far wall: window bank, the room's only light source --- */}
+      {[70, 250, 430].map((x) => (
+        <g key={x}>
+          <rect x={x} y="40" width="130" height="290" rx="8" fill="#2a3138" />
+          {/* The glazing. Kept well below text brightness on purpose: this is the brightest
+              mass in the room and it sits high-left, exactly where the headline and the first
+              paragraph land. It only has to read as "lit window", not as light. */}
+          <rect x={x + 6} y="46" width="118" height="278" rx="5" fill="#8fa3b5" opacity="0.3" />
+          {/* venetian slats — the light is barred before it ever enters the room */}
+          {Array.from({ length: 9 }, (_, i) => (
+            <rect key={i} x={x + 6} y={54 + i * 30} width="118" height="13" fill="#1b1e22" opacity="0.88" />
+          ))}
+          <line x1={x + 65} y1="46" x2={x + 65} y2="324" stroke="#1b1e22" strokeWidth="5" opacity="0.7" />
+        </g>
+      ))}
+
+      {/* the great seal, catching only a rim of the light */}
+      <g transform="translate(880 190)">
+        <circle r="78" fill="#14181c" stroke="#4d4a44" strokeWidth="3" />
+        <path d="M-78 0 a78 78 0 0 1 78 -78" fill="none" stroke="#cfdae4" strokeWidth="4" opacity="0.75" />
+        <g stroke="#7a756b" strokeWidth="4" fill="none" opacity="0.8">
+          <line x1="0" y1="-42" x2="0" y2="36" />
+          <line x1="-44" y1="-32" x2="44" y2="-32" />
+          <path d="M-44 -32 l-13 28 h26 z" fill="#14181c" />
+          <path d="M44 -32 l-13 28 h26 z" fill="#14181c" />
+        </g>
+      </g>
+
+      {/* --- the light shafts themselves, thrown down and to the right across the room.
+              Skewed so they read as beams in perspective rather than as wallpaper. --- */}
+      <g opacity="0.5">
+        {[70, 250, 430].map((x) => (
+          <g key={x} transform="skewX(-22)">
+            {Array.from({ length: 9 }, (_, i) => (
+              <rect key={i} x={x + 130} y={60 + i * 30} width="150" height="15" fill="url(#jxeShaft)" />
+            ))}
           </g>
         ))}
-        {/* the seal */}
-        <circle cx="600" cy="150" r="52" fill="none" stroke="#2e4a6b" strokeWidth="5" />
-        <line x1="600" y1="120" x2="600" y2="180" stroke="#2e4a6b" strokeWidth="4" />
-        <line x1="576" y1="130" x2="624" y2="130" stroke="#2e4a6b" strokeWidth="4" />
-        <path d="M566 146 h68" stroke="#2e4a6b" strokeWidth="3" opacity="0.6" />
+      </g>
+    </>
+  ),
+
+  mid: (
+    <>
+      {/* --- middle: the gallery, receding into pure silhouette --- */}
+      {[0, 1, 2, 3].map((row) => (
+        <g key={row}>
+          <rect x={180 - row * 70} y={452 + row * 52} width={840 + row * 140} height="34" rx="6" fill="#0b0e11" />
+          {/* one lit top edge per bench — the beam grazing the rail */}
+          <rect x={180 - row * 70} y={452 + row * 52} width={840 + row * 140} height="3" fill="#7a756b" opacity={0.5 - row * 0.1} />
+        </g>
+      ))}
+
+      {/* --- the judge's bench, a black mass with a hard lit left edge --- */}
+      <g>
+        <rect x="330" y="330" width="420" height="150" rx="10" fill="#0b0e11" />
+        <rect x="330" y="330" width="7" height="150" fill="#cfdae4" opacity="0.55" />
+        <rect x="330" y="330" width="420" height="6" fill="#7a756b" opacity="0.5" />
+      </g>
+    </>
+  ),
+
+  near: (
+    <>
+      {/* --- near plane: the rail the player sits behind, closest and darkest --- */}
+      <rect x="0" y="700" width="1200" height="120" fill="#06080a" />
+      <rect x="0" y="700" width="1200" height="4" fill="#4d4a44" opacity="0.6" />
+      <rect x="330" y="640" width="540" height="70" rx="12" fill="#101317" />
+      <rect x="330" y="640" width="540" height="4" fill="#7a756b" opacity="0.45" />
+    </>
+  ),
+};
+
+/**
+ * The jury room: no windows to speak of, one low hanging lamp over the table, and twelve
+ * chairs mostly lost in the dark. The cone of the lamp is the whole composition — it is the
+ * only place in the game where the light is man-made and interrogative rather than civic.
+ */
+const JURYROOM = {
+  far: (
+    <>
+      {/* blinded window at the back, shut — the deliberation happens sealed off */}
+      <g>
+        <rect x="450" y="50" width="300" height="170" rx="6" fill="#14181c" />
+        {Array.from({ length: 11 }, (_, i) => (
+          <rect key={i} x="456" y={56 + i * 15} width="288" height="9" fill="#313840" />
+        ))}
+        <rect x="450" y="50" width="300" height="170" rx="6" fill="none" stroke="#2a3138" strokeWidth="5" />
+      </g>
+    </>
+  ),
+
+  mid: (
+    <>
+      {/* the hanging lamp and its cone */}
+      <g>
+        <line x1="600" y1="0" x2="600" y2="150" stroke="#2a3138" strokeWidth="4" />
+        <path d="M540 210 L660 210 L630 150 L570 150 Z" fill="#313840" stroke="#4d4a44" strokeWidth="3" />
+        <ellipse cx="600" cy="210" rx="30" ry="8" fill="#eaf1f7" opacity="0.9" />
+        {/* the cone of light, widening to the table */}
+        <path d="M570 214 L630 214 L900 700 L300 700 Z" fill="url(#jxeLamp)" />
       </g>
 
-      {/* middle plane — the gallery, receding */}
-      <g className="bg-mid">
-        {[0, 1, 2].map((row) => (
-          <rect
-            key={row}
-            x={200 - row * 60}
-            y={470 + row * 46}
-            width={800 + row * 120}
-            height="26"
-            rx="12"
-            fill="#9c7a52"
-            opacity={0.35 + row * 0.12}
-          />
+      {/* chairs — silhouettes, the two nearest the lamp catching a rim */}
+      <g>
+        {[170, 340, 510, 690, 860, 1030].map((x, i) => (
+          <g key={x}>
+            <rect x={x} y="560" width="118" height="110" rx="10" fill="#0b0e11" />
+            {i > 0 && i < 5 && <rect x={x} y="560" width="118" height="4" fill="#7a756b" opacity="0.45" />}
+          </g>
         ))}
       </g>
+    </>
+  ),
 
-      {/* near plane — the bench and the rail the player sits behind */}
-      <g className="bg-near">
-        <rect x="360" y="640" width="480" height="180" rx="20" fill="#9c7a52" />
-        <rect x="360" y="640" width="480" height="30" rx="14" fill="#7a5f3e" />
-        <rect x="120" y="720" width="240" height="100" rx="16" fill="#9c7a52" />
-        <rect x="840" y="720" width="240" height="100" rx="16" fill="#9c7a52" />
+  near: (
+    <>
+      {/* the table — the one lit surface in the room, brightest directly under the lamp */}
+      <g>
+        <ellipse cx="600" cy="700" rx="460" ry="115" fill="#14181c" />
+        <ellipse cx="600" cy="694" rx="450" ry="108" fill="#4d4a44" opacity="0.55" />
+        <ellipse cx="600" cy="676" rx="250" ry="58" fill="#7a756b" opacity="0.4" />
+        <ellipse cx="600" cy="700" rx="460" ry="115" fill="none" stroke="#2a3138" strokeWidth="4" />
       </g>
-    </g>
-  );
-}
-
-// Oval deliberation table (the one sanctioned non-base shape, §4.3) + a blinded window. Amber + teal.
-function JuryRoom() {
-  return (
-    <g strokeLinecap="round" strokeLinejoin="round">
-      {/* window with partially-closed blinds */}
-      <rect x="470" y="60" width="260" height="150" rx="16" fill="#d8e6f0" stroke="#5a5147" strokeWidth="4" />
-      {[86, 116, 146, 176].map((y) => (
-        <line key={y} x1="478" y1={y} x2="722" y2={y} stroke="#7a8088" strokeWidth="8" opacity="0.7" />
-      ))}
-      {/* chairs (slate teal) around a warm amber oval table */}
-      {[200, 420, 640, 780, 1000].map((x) => (
-        <rect key={x} x={x} y="600" width="110" height="90" rx="18" fill="#4a6b6b" />
-      ))}
-      <ellipse cx="600" cy="720" rx="440" ry="110" fill="#c99a55" stroke="#7a5f3e" strokeWidth="4" />
-    </g>
-  );
-}
+    </>
+  ),
+};

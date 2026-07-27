@@ -102,12 +102,19 @@ testable. Add new effect kinds here as needs appear.
 ```ts
 export type Effect =
   | { kind: 'adjustConfidence'; target: string; delta: number }  // target = suspectId | theoryId
+  | { kind: 'adjustVector'; vector: string; delta: number }      // §2.1 independent case vectors
+  | { kind: 'adjustStanding'; delta: number }                    // §3.2 standing with the room
   | { kind: 'unlockEvidence'; evidenceId: string }
+  | { kind: 'unlockTimeline'; entryId: string }                  // trails the code: was missing
   | { kind: 'revealStatement'; statementId: string }
   | { kind: 'addNote'; text: string }
   | { kind: 'setFlag'; flag: string; value: boolean }
   | { kind: 'goToScene'; sceneId: string };
 ```
+
+> `adjustVector` and `adjustStanding` were added with the technical-audit roadmap. See
+> `src/types/case.ts` for the authoritative union — this doc trails the code, and the code is
+> the contract.
 
 ### Scenes — the state-machine nodes
 
@@ -144,7 +151,10 @@ export interface CrossExaminationScene extends SceneBase {
   type: 'cross_examination';
   testimonyId: string;
   allowBiasFlag: boolean;
-  allowCredibilityRating: boolean;
+  // NB: `allowCredibilityRating` was removed (§3.1 dead-code purge) — credibility is rated in
+  // the dedicated `witness_assessment` scene. The full Scene union in code also includes
+  // `cutscene`, `case_board`, `choice`, `jury_question`, `witness_assessment`, `balance`,
+  // `vote`, and `reveal` — this doc lists only the originals; see `src/types/case.ts`.
 }
 
 export interface DeliberationScene extends SceneBase {
@@ -183,6 +193,10 @@ export interface CaseTruth {
   reliableEvidenceIds: string[];      // evidence a good juror should trust
   misleadingEvidenceIds: string[];    // evidence a good juror should distrust
   biasedWitnessIds: string[];         // witnesses whose bias should be flagged
+  verdictRubric?: {                   // §2.1 — structured (vector-based) verdict, optional
+    acquitWhen?: { vector: string; atLeast: number }[];
+    convictWhen?: { vector: string; atLeast: number }[];
+  };
 }
 ```
 
@@ -211,6 +225,7 @@ export interface GameState {
   caseId: string;
   currentSceneId: string;
   discoveredEvidence: string[];        // evidenceIds the player has unlocked
+  unlockedTimeline: string[];          // timeline entryIds established in play
   notes: Note[];
   credibilityRatings: Record<string, number>; // witnessId -> player's 0–100 rating
   contradictionsFound: string[];       // statementIds correctly contradicted
@@ -218,6 +233,19 @@ export interface GameState {
   confidence: Record<string, number>;  // target -> 0–100 (suspects & theories)
   flags: Record<string, boolean>;      // arbitrary story flags
   metrics: Metrics;
+
+  // --- Fields that postdate the original doc (now reconciled — §2.4). The type in
+  //     src/types/state.ts is the contract; this block mirrors it. ---
+  revealedStatements: string[];        // statementIds the `revealStatement` Effect exposed
+  verdicts: Record<string, VerdictChoice>;     // suspectId -> player's verdict
+  statementIndex: Record<string, number>;      // testimonyId -> cross-exam cursor
+  choices: Record<string, string>;             // sceneId -> chosen optionId (jury room / delib)
+  questionsAsked: string[];                     // jury-question option ids spent
+  initialVote?: BallotChoice;                   // the pre-deliberation ballot
+  leadsTaken: string[];                         // case-board leads spent, in order
+  missedStatements: string[];                   // lines whose objection window closed unchallenged
+  caseVectors: Record<string, number>;          // §2.1 — independent, unclamped case vectors
+  standing: number;                             // §3.2 — 0–100 standing with the room
 }
 ```
 

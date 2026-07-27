@@ -1,6 +1,6 @@
 import type { CaseFile } from "../types/case";
 import type { FinalReport, GameState } from "../types/state";
-import { doubtLevel } from "./jurors";
+import { defendantId, doubtLevel, structuredVerdict } from "./jurors";
 
 /** Fraction of `items` satisfying `pred`. An empty set scores 1 — nothing to get wrong. */
 function ratio<T>(items: T[], pred: (item: T) => boolean): number {
@@ -15,9 +15,17 @@ function ratio<T>(items: T[], pred: (item: T) => boolean): number {
 export function buildFinalReport(state: GameState, caseFile: CaseFile): FinalReport {
   const { truth } = caseFile;
 
+  // A case with a structured rubric (§2.1) is graded on the vectors the player actually built,
+  // not on a fixed answer key — so a *guilt-correct* case scores a reasoned conviction correct.
+  // Cases without a rubric keep the authored `correctVerdict` comparison unchanged.
+  const structured = structuredVerdict(state, caseFile);
   const verdictCorrect =
-    truth.correctVerdict.length > 0 &&
-    truth.correctVerdict.every(({ suspectId, verdict }) => state.verdicts[suspectId] === verdict);
+    structured !== null
+      ? state.verdicts[defendantId(caseFile)] === structured
+      : truth.correctVerdict.length > 0 &&
+        truth.correctVerdict.every(
+          ({ suspectId, verdict }) => state.verdicts[suspectId] === verdict,
+        );
 
   const found = truth.requiredContradictions.filter((id) => state.contradictionsFound.includes(id));
 

@@ -81,7 +81,7 @@ export function EvidenceTypeIcon({ type }: { type: EvidenceItem["type"] }) {
 }
 
 /** Notebook sub-tab icons — rounded-corner family (§10.3). */
-export function TabIcon({ tab }: { tab: "evidence" | "notes" | "timeline" }) {
+export function TabIcon({ tab }: { tab: "evidence" | "notes" | "timeline" | "scenes" }) {
   switch (tab) {
     case "evidence": // a folder
       return (
@@ -102,6 +102,15 @@ export function TabIcon({ tab }: { tab: "evidence" | "notes" | "timeline" }) {
           <line x1="4" y1="12" x2="20" y2="12" />
           <circle cx="8.5" cy="12" r="2.4" fill="currentColor" />
           <circle cx="15.5" cy="12" r="2.4" />
+        </svg>
+      );
+    case "scenes": // stacked transcript pages
+      return (
+        <svg {...BOX} {...ROUND} aria-hidden="true">
+          <path d="M7 4h10a2 2 0 0 1 2 2v12" />
+          <rect x="4" y="7" width="13" height="13" rx="2" />
+          <line x1="7.5" y1="11" x2="13.5" y2="11" />
+          <line x1="7.5" y1="14" x2="12" y2="14" />
         </svg>
       );
   }

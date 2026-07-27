@@ -13,6 +13,11 @@ export interface CaseFile {
   evidence: EvidenceItem[];
   timeline: TimelineEntry[];
   testimonies: Testimony[];
+  documents?: CaseDocument[];
+  evidenceRelationships?: EvidenceRelationship[];
+  witnessQuestions?: WitnessQuestion[];
+  theorySeeds?: CaseTheorySeed[];
+  deliberationArguments?: DeliberationArgument[];
   scenes: Scene[];
   startSceneId: string;
   truth: CaseTruth;
@@ -79,6 +84,77 @@ export interface EvidenceItem {
   reliability?: number;
 }
 
+export type DocumentFieldType =
+  | "person"
+  | "date"
+  | "time"
+  | "location"
+  | "claim"
+  | "evidenceId"
+  | "measurement"
+  | "ordinary";
+
+export interface DocumentField {
+  id: string;
+  label?: string;
+  text: string;
+  fieldType: DocumentFieldType;
+  relatedEntityIds?: string[];
+}
+
+export interface CaseDocument {
+  id: string;
+  evidenceId?: string;
+  title: string;
+  documentType: EvidenceType | "court_instruction" | "testimony_excerpt";
+  summary: string;
+  fields: DocumentField[];
+}
+
+export type RelationshipClassification =
+  | "contradiction"
+  | "minor_inconsistency"
+  | "corroboration"
+  | "compatible"
+  | "missing_context"
+  | "cannot_determine";
+
+export interface EvidenceRelationship {
+  id: string;
+  leftFieldId: string;
+  rightFieldId: string;
+  acceptedClassifications: RelationshipClassification[];
+  explanation: string;
+  significance: "minor" | "moderate" | "major";
+  unlocks?: string[];
+}
+
+export interface WitnessQuestion {
+  id: string;
+  witnessId: string;
+  prompt: string;
+  response: string;
+  requiredDiscoveryIds?: string[];
+  cost?: number;
+  revealsDocumentIds?: string[];
+  revealsFieldIds?: string[];
+}
+
+export interface CaseTheorySeed {
+  id: string;
+  title: string;
+  summary: string;
+}
+
+export interface DeliberationArgument {
+  id: string;
+  jurorId: string;
+  claim: string;
+  evidenceIds: string[];
+  weakness: "missing_assumption" | "contradicts_timeline" | "stricken_reliance" | "unsupported" | "sound";
+  responseHint: string;
+}
+
 /** The juror's timeline tool. Entries are authored; the player unlocks them by playing. */
 export interface TimelineEntry {
   id: string;
@@ -112,6 +188,11 @@ export interface Statement {
 /** The only verbs that change state. Content emits these; the reducer applies them. */
 export type Effect =
   | { kind: "adjustConfidence"; target: string; delta: number }
+  // §2.1 — push an independent, named case vector (guilt vs doubt, competing theories). Unlike
+  // `adjustConfidence` this is not a single monotonic guilt meter; a case can move several.
+  | { kind: "adjustVector"; vector: string; delta: number }
+  // §3.2 — change the player's standing with the room (wrong objections cost it).
+  | { kind: "adjustStanding"; delta: number }
   | { kind: "unlockEvidence"; evidenceId: string }
   | { kind: "unlockTimeline"; entryId: string }
   | { kind: "revealStatement"; statementId: string }
@@ -120,6 +201,8 @@ export type Effect =
   | { kind: "goToScene"; sceneId: string };
 
 export type Scene =
+  | CutsceneScene
+  | CaseBoardScene
   | CourtroomScene
   | EvidenceReviewScene
   | CrossExaminationScene
@@ -148,6 +231,76 @@ export interface DialogueLine {
   text: string;
   /** Renders as stage direction rather than speech. */
   action?: boolean;
+}
+
+/**
+ * A directed, non-interactive beat: the game takes the camera away from the player for a few
+ * shots. Used at act breaks — the arrest, the recess, the walk to the jury room.
+ *
+ * A shot is one composed frame plus one line. The `frame` names a staged composition the
+ * renderer knows how to draw (see components/art/CutsceneFrame.tsx); content never specifies
+ * geometry, only which shot it wants, so the art can be redrawn without touching any case.
+ */
+export type CutsceneFrameId =
+  | "gavel" // hard cut to the gavel coming down — the act-break punctuation
+  | "street" // exterior, rain, streetlight
+  | "door" // a door at the end of a lit corridor
+  | "figure" // a lone staged silhouette, lit from behind
+  | "exhibit" // an object under a hard interrogation lamp
+  | "clock" // time passing
+  | "room"; // the empty courtroom, held
+
+export interface CutsceneShot {
+  id: string;
+  frame: CutsceneFrameId;
+  /** A cast id to stage in the frame. Renders as a silhouette — never a rendered face. */
+  speakerId?: string;
+  text: string;
+  /** Renders as a narration card rather than as spoken dialogue. */
+  caption?: boolean;
+}
+
+export interface CutsceneScene extends SceneBase {
+  type: "cutscene";
+  shots: CutsceneShot[];
+  onEnter?: Effect[];
+}
+
+/**
+ * The investigation hub: the corkboard the juror keeps between court sessions. Rather than
+ * being marched down a linear scene chain, the player picks which lead to pursue from a set
+ * of leads — each of which hands off to an ordinary scene elsewhere in the case.
+ *
+ * `leads` are gated by flags and by how many sessions the player has left, so the board is a
+ * real choice about what NOT to look at. A lead marked `required` must be taken before the
+ * board will release the player to `next`.
+ */
+export interface BoardLead {
+  id: string;
+  label: string;
+  /** The pin's one-line hook, shown under the label. */
+  note: string;
+  /** The scene this lead opens. Must exist in the case. */
+  sceneId: string;
+  /** Only offered once this flag is set. Omit for always-available. */
+  requiresFlag?: string;
+  /** The board will not release the player until every required lead is spent. */
+  required?: boolean;
+  /** Evidence ids to draw string between when this lead is done — the board's payoff. */
+  connects?: string[];
+}
+
+export interface CaseBoardScene extends SceneBase {
+  type: "case_board";
+  prompt: string;
+  leads: BoardLead[];
+  /**
+   * Budget for the *optional* (non-`required`) leads the player may pursue — §3.2 triage.
+   * Required leads are always available and do not draw from this budget, so the board can
+   * never soft-lock, but the optional threads the player does not chase are genuinely gone.
+   * Total leads seen = (required leads) + `sessions`.
+   */
+  sessions: number;
 }
 
 export interface CourtroomScene extends SceneBase {
@@ -180,7 +333,9 @@ export interface CrossExaminationScene extends SceneBase {
   type: "cross_examination";
   testimonyId: string;
   allowBiasFlag: boolean;
-  allowCredibilityRating: boolean;
+  // Credibility is rated in the dedicated `witness_assessment` scene, never inline here — the
+  // old `allowCredibilityRating` flag was `false` on every scene and read nowhere, so it was
+  // removed (§3.1 dead-code purge).
 }
 
 export interface ChoiceOption {
@@ -278,4 +433,17 @@ export interface CaseTruth {
   reliableEvidenceIds: string[];
   misleadingEvidenceIds: string[];
   biasedWitnessIds: string[];
+  /**
+   * Optional structured-verdict rubric — §2.1. When present, scoring can evaluate the case as a
+   * balance of named vectors (does surviving doubt-evidence outweigh guilt-evidence, is a
+   * competing theory still standing) instead of a single scalar threshold. This is what lets a
+   * *guilt-correct* case exist alongside an acquit-correct one without either being gameable by
+   * chasing one bar. Absent on the scalar-only Brooks case; see docs/RESEARCH.md §2.1.
+   */
+  verdictRubric?: {
+    /** Doubt is "reasonable" — acquit — when these vectors clear their thresholds. */
+    acquitWhen?: { vector: string; atLeast: number }[];
+    /** The state met its burden — convict-correct — when these do. */
+    convictWhen?: { vector: string; atLeast: number }[];
+  };
 }

@@ -81,10 +81,10 @@ const BODY: Record<Kind, (mark?: "seal" | "badge" | "quote") => ReactElement> = 
   // metal shard on a plinth, two Warm Silver values for dimension.
   award: () => (
     <g>
-      <rect x="66" y="112" width="68" height="20" fill="#9c9488" {...C} />
-      <rect x="90" y="100" width="20" height="14" fill="#b8b0a0" {...C} />
-      <polygon points="100,18 78,100 122,100" fill="#c9c2b4" {...C} />
-      <polygon points="100,18 100,100 122,100" fill="#b8b0a0" stroke="none" />
+      <rect x="66" y="112" width="68" height="20" fill="#949ca6" {...C} />
+      <rect x="90" y="100" width="20" height="14" fill="#aeb6c0" {...C} />
+      <polygon points="100,18 78,100 122,100" fill="#c2c9d1" {...C} />
+      <polygon points="100,18 100,100 122,100" fill="#aeb6c0" stroke="none" />
       <polygon points="100,18 78,100 122,100" fill="none" {...C} />
       <line x1="100" y1="24" x2="100" y2="100" {...D} />
       <path d="M92 40 L100 30 L108 40" fill="none" {...D} />
@@ -97,7 +97,7 @@ const BODY: Record<Kind, (mark?: "seal" | "badge" | "quote") => ReactElement> = 
     <g>
       <rect x="82" y="22" width="36" height="26" fill="var(--ink-mid)" {...C} />
       <rect x="82" y="102" width="36" height="26" fill="var(--ink-mid)" {...C} />
-      <rect x="72" y="46" width="56" height="58" fill="#9c9488" {...C} />
+      <rect x="72" y="46" width="56" height="58" fill="#949ca6" {...C} />
       <rect x="82" y="54" width="36" height="42" fill="var(--paper)" {...D} />
       <line x1="100" y1="57" x2="100" y2="60" {...D} />
       <line x1="100" y1="90" x2="100" y2="93" {...D} />
@@ -118,7 +118,7 @@ const BODY: Record<Kind, (mark?: "seal" | "badge" | "quote") => ReactElement> = 
       <polygon points="86,34 100,46 90,64" fill="#4a6b8a" {...C} />
       <polygon points="114,34 100,46 110,64" fill="#4a6b8a" {...C} />
       <line x1="100" y1="46" x2="100" y2="118" {...D} />
-      <rect x="96" y="74" width="8" height="8" fill="#9c9488" {...D} />
+      <rect x="96" y="74" width="8" height="8" fill="#949ca6" {...D} />
       <line x1="74" y1="52" x2="70" y2="110" {...D} />
       <line x1="126" y1="52" x2="130" y2="110" {...D} />
     </g>
@@ -129,7 +129,7 @@ const BODY: Record<Kind, (mark?: "seal" | "badge" | "quote") => ReactElement> = 
   footage: () => (
     <g>
       <rect x="34" y="24" width="132" height="90" fill="#2e3440" {...C} />
-      <rect x="44" y="32" width="112" height="66" fill="#3e6b8a" {...D} />
+      <rect x="44" y="32" width="112" height="66" fill="#4d7590" {...D} />
       {/* hallway perspective */}
       <line x1="44" y1="32" x2="92" y2="70" stroke="#d8e6f0" strokeWidth="2" opacity="0.7" />
       <line x1="156" y1="32" x2="108" y2="70" stroke="#d8e6f0" strokeWidth="2" opacity="0.7" />
@@ -138,21 +138,21 @@ const BODY: Record<Kind, (mark?: "seal" | "badge" | "quote") => ReactElement> = 
       <path d="M96 92 v-14 a4 4 0 0 1 8 0 v14" fill="none" stroke="#d8e6f0" strokeWidth="2" strokeLinejoin="miter" />
       <rect x="97" y="66" width="6" height="6" fill="none" stroke="#d8e6f0" strokeWidth="2" />
       {/* rec dot + timestamp ticks */}
-      <rect x="50" y="38" width="6" height="6" fill="#d9663f" />
+      <rect x="50" y="38" width="6" height="6" fill="#c25f4e" />
       <g stroke="#d8e6f0" strokeWidth="2" opacity="0.85">
         <line x1="120" y1="92" x2="128" y2="92" />
         <line x1="132" y1="92" x2="140" y2="92" />
         <line x1="144" y1="92" x2="150" y2="92" />
       </g>
       {/* stand */}
-      <polygon points="86,114 114,114 122,132 78,132" fill="#9c9488" {...C} />
+      <polygon points="86,114 114,114 122,132 78,132" fill="#949ca6" {...C} />
     </g>
   ),
 
   // A phone thread — squared bubbles, one incoming, one sent.
   phone: () => (
     <g>
-      <rect x="70" y="16" width="60" height="118" fill="#9c9488" {...C} />
+      <rect x="70" y="16" width="60" height="118" fill="#949ca6" {...C} />
       <rect x="76" y="30" width="48" height="90" fill="var(--paper)" {...D} />
       <line x1="92" y1="23" x2="108" y2="23" {...D} />
       <rect x="82" y="40" width="30" height="18" fill="var(--paper-shadow)" {...D} />
@@ -167,7 +167,7 @@ const BODY: Record<Kind, (mark?: "seal" | "badge" | "quote") => ReactElement> = 
     <g>
       <rect x="48" y="26" width="104" height="98" fill="var(--paper)" {...C} />
       <rect x="56" y="34" width="88" height="66" fill="#d8e6f0" {...D} />
-      <rect x="118" y="44" width="12" height="12" fill="#c9c2b4" {...D} />
+      <rect x="118" y="44" width="12" height="12" fill="#c2c9d1" {...D} />
       <polyline points="56,100 84,74 100,88 118,72 144,96" fill="none" {...D} />
       <line x1="56" y1="110" x2="120" y2="110" {...D} />
     </g>
@@ -216,7 +216,7 @@ const BODY: Record<Kind, (mark?: "seal" | "badge" | "quote") => ReactElement> = 
         <line x1="124" y1="34" x2="138" y2="34" />
       </g>
       {/* the object inside, abstracted */}
-      <rect x="76" y="72" width="48" height="40" fill="#9c9488" {...D} />
+      <rect x="76" y="72" width="48" height="40" fill="#949ca6" {...D} />
       <line x1="76" y1="92" x2="124" y2="92" {...D} />
     </g>
   ),

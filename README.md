@@ -18,6 +18,9 @@ npm run build      # typecheck + production build to dist/
 npm run preview    # serve the production build locally
 ```
 
+Set `VITE_STUDY_MODE=false` to skip the initial consent/survey flow. Study mode defaults
+to on when the variable is unset.
+
 ## Documentation
 
 Read these in order. The **data model is the contract** — once it's frozen, the

@@ -1,30 +1,30 @@
-import { currentScene } from "../engine/sceneMachine";
 import { useGame } from "../store/GameContext";
-import { SceneBackdrop, backdropFor } from "./art/SceneBackdrop";
-import { Dock } from "./Dock";
-import { SceneRouter } from "./SceneRouter";
+import { StageFocusProvider } from "../store/StageFocus";
+import { InvestigationDesk } from "./InvestigationDesk";
 
 /**
- * The frame the whole trial happens inside: one viewport, no page scroll. Only the scene
- * column and the dock scroll.
+ * The frame the whole trial happens inside: one viewport, no page scroll. The old scene router is
+ * gone; the run now mounts a single Papers-Please-style investigation desk over the reusable case
+ * record and 3D courtroom.
  */
 export function Shell() {
-  const { state, caseFile } = useGame();
+  return (
+    <StageFocusProvider>
+      <ShellBody />
+    </StageFocusProvider>
+  );
+}
 
-  const scene = currentScene(state, caseFile);
+function ShellBody() {
+  const { state } = useGame();
 
   return (
     <div className="shell">
-      <main className="stage">
-        <SceneBackdrop kind={backdropFor(scene?.type ?? "")} />
-        <div className="stage-scroll">
-          <SceneRouter />
-        </div>
-        {/* Cross-fade through a held frame of Paper Warm on every scene change (§9.12). */}
-        <div className="scene-veil" key={scene?.id} aria-hidden="true" />
+      <main className="stage" data-mode="workspace">
+        <InvestigationDesk />
+        {/* Cross-fade through a held frame on every scene change (§9.12). */}
+        <div className="scene-veil" key={state.currentSceneId} aria-hidden="true" />
       </main>
-
-      <Dock open={false} onClose={() => undefined} />
     </div>
   );
 }

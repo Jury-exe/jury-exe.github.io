@@ -91,6 +91,46 @@ export function validateCase(caseFile: CaseFile): string[] {
         checkEffects(`${where} onEnter`, scene.onEnter);
         break;
 
+      case "cutscene":
+        checkEffects(`${where} onEnter`, scene.onEnter);
+        if (scene.shots.length === 0) errors.push(`${where}: has no shots.`);
+        for (const shot of scene.shots) {
+          if (shot.speakerId && !speakerIds.has(shot.speakerId)) {
+            errors.push(`${where} shot "${shot.id}": speaker "${shot.speakerId}" is in no cast list.`);
+          }
+        }
+        break;
+
+      /**
+       * The board is the one scene that routes elsewhere by id, so its leads are exactly the
+       * kind of dangling reference this validator exists to catch — a typo'd sceneId here
+       * would strand the player on a blank stage with no way back into the trial.
+       */
+      case "case_board":
+        if (scene.leads.length === 0) errors.push(`${where}: has no leads.`);
+        if (scene.sessions < 1) errors.push(`${where}: sessions must be at least 1.`);
+        for (const lead of scene.leads) {
+          if (!sceneIds.has(lead.sceneId)) {
+            errors.push(`${where} lead "${lead.id}": sceneId "${lead.sceneId}" names no scene.`);
+          }
+          for (const id of lead.connects ?? []) {
+            if (!evidenceIds.has(id)) {
+              errors.push(`${where} lead "${lead.id}": connects unknown evidence "${id}".`);
+            }
+          }
+        }
+        {
+          // A board that cannot be satisfied is a soft-lock: the player would spend every
+          // session and still be held by an unspent required lead.
+          const required = scene.leads.filter((l) => l.required).length;
+          if (required > scene.sessions) {
+            errors.push(
+              `${where}: ${required} required leads but only ${scene.sessions} sessions — unwinnable.`,
+            );
+          }
+        }
+        break;
+
       case "evidence_review":
         for (const id of scene.evidenceIds) {
           if (!evidenceIds.has(id)) errors.push(`${where}: unknown evidence "${id}".`);
