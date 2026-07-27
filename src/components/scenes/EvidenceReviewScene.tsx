@@ -11,6 +11,7 @@ import { ExhibitArt } from "../art/ExhibitArt";
 export function EvidenceReviewScene({ scene }: { scene: EvidenceReviewSceneData }) {
   const { state, caseFile, dispatch } = useGame();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [visitedStations, setVisitedStations] = useState<string[]>([]);
 
   const open = (evidenceId: string) => {
     setOpenId(evidenceId);
@@ -19,7 +20,13 @@ export function EvidenceReviewScene({ scene }: { scene: EvidenceReviewSceneData 
 
   const opened = openId ? evidenceById(caseFile, openId) : undefined;
   const unread = scene.evidenceIds.filter((id) => !state.discoveredEvidence.includes(id));
-  const blocked = scene.requireAll === true && unread.length > 0;
+  const unvisited = (scene.stations ?? []).filter((station) => !visitedStations.includes(station.id));
+  const blocked = scene.requireAll === true && (unread.length > 0 || unvisited.length > 0);
+
+  const inspectStation = (stationId: string, evidenceIds?: string[]) => {
+    setVisitedStations((ids) => (ids.includes(stationId) ? ids : [...ids, stationId]));
+    evidenceIds?.forEach((evidenceId) => dispatch({ type: "DISCOVER_EVIDENCE", evidenceId }));
+  };
 
   return (
     <section className="scene scene--evidence">
@@ -29,6 +36,26 @@ export function EvidenceReviewScene({ scene }: { scene: EvidenceReviewSceneData 
       </header>
 
       <p className="prompt">{scene.prompt}</p>
+
+      {scene.stations && scene.stations.length > 0 && (
+        <div className="station-board" aria-label="Investigation stations">
+          {scene.stations.map((station) => {
+            const visited = visitedStations.includes(station.id);
+            return (
+              <button
+                key={station.id}
+                type="button"
+                className={`station ${visited ? "station--visited" : ""}`}
+                onClick={() => inspectStation(station.id, station.evidenceIds)}
+              >
+                <span className="station-kicker">{visited ? "Inspected" : "Station"}</span>
+                <span className="station-label">{station.label}</span>
+                <span className="station-detail">{station.detail}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div className="exhibit-grid">
         {scene.evidenceIds.map((id) => {
@@ -71,6 +98,27 @@ export function EvidenceReviewScene({ scene }: { scene: EvidenceReviewSceneData 
         </article>
       )}
 
+      {(scene.questions?.length || scene.localDeduction) && (
+        <aside className="deduction-panel">
+          {scene.questions && scene.questions.length > 0 && (
+            <>
+              <p className="deduction-kicker">Questions unlocked</p>
+              <ul>
+                {scene.questions.map((question) => (
+                  <li key={question}>{question}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          {scene.localDeduction && (
+            <p className="local-deduction">
+              <span>Local deduction</span>
+              {scene.localDeduction}
+            </p>
+          )}
+        </aside>
+      )}
+
       <div className="actions actions--sticky">
         <button
           type="button"
@@ -82,7 +130,7 @@ export function EvidenceReviewScene({ scene }: { scene: EvidenceReviewSceneData 
         </button>
         {blocked && (
           <span className="counter">
-            {unread.length} exhibit{unread.length === 1 ? "" : "s"} still unopened
+            {unread.length + unvisited.length} item{unread.length + unvisited.length === 1 ? "" : "s"} still unchecked
           </span>
         )}
       </div>

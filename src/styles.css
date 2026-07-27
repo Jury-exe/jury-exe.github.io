@@ -97,7 +97,7 @@ button {
   height: 100dvh;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto 2px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   background:
     radial-gradient(1100px 520px at 72% -12%, #faf6ec 0%, transparent 70%),
     var(--paper);
@@ -715,6 +715,155 @@ button {
   font-weight: 800;
 }
 
+/* ---------------------------------------------------------------- courtroom DMs */
+
+.dm-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 520px;
+  max-height: min(68vh, 720px);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.52), rgba(255, 255, 255, 0)),
+    var(--paper-2);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-card);
+  box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.34);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.dm-toolbar,
+.dm-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  font-family: var(--doc);
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-mid);
+  background: var(--paper);
+  border-bottom: 1px solid var(--edge);
+}
+
+.dm-footer {
+  margin-top: auto;
+  border-top: 1px solid var(--edge);
+  border-bottom: 0;
+}
+
+.dm-channel {
+  color: var(--court-blue);
+  font-weight: 800;
+}
+
+.dm-feed {
+  list-style: none;
+  margin: 0;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.dm-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: end;
+  max-width: 82%;
+  animation: rise 220ms var(--ease);
+}
+
+.dm-row--defense,
+.dm-row--jury {
+  align-self: flex-end;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.dm-row--defense .portrait,
+.dm-row--jury .portrait {
+  order: 2;
+}
+
+.dm-row--defense .dm-message,
+.dm-row--jury .dm-message {
+  order: 1;
+}
+
+.dm-row--system {
+  display: block;
+  align-self: center;
+  max-width: min(620px, 100%);
+}
+
+.dm-message {
+  min-width: 0;
+}
+
+.dm-meta {
+  margin: 0 0 4px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dm-name {
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.dm-role {
+  font-family: var(--doc);
+  font-size: 0.58rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-mid);
+}
+
+.dm-bubble,
+.dm-system {
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-left: 4px solid var(--stone);
+  border-radius: 8px;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.18);
+  font-size: 1.03rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.dm-row--bench .dm-bubble {
+  border-left-color: var(--court-blue);
+}
+.dm-row--prosecution .dm-bubble {
+  border-left-color: var(--ink-mid);
+}
+.dm-row--defense .dm-bubble {
+  border-left-color: var(--oak);
+}
+.dm-row--witness .dm-bubble {
+  border-left-color: var(--slate-teal);
+}
+.dm-row--jury .dm-bubble {
+  border-left-color: var(--stone);
+}
+
+.dm-system {
+  border-left-color: var(--court-blue);
+  background: var(--paper-shadow);
+  font-style: italic;
+  color: var(--ink-mid);
+  text-align: center;
+}
+
 /* The backlog. A juror may always look back at what was said. */
 .record {
   margin-top: 4px;
@@ -812,6 +961,91 @@ button {
 
 .transcript--compact {
   gap: 12px;
+}
+
+/* ---------------------------------------------------------------- investigation stations */
+
+.station-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.station {
+  display: grid;
+  gap: 7px;
+  text-align: left;
+  padding: 14px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-card);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.22);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.station:hover,
+.station:focus-visible {
+  transform: translateY(-1px);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.28);
+}
+
+.station--visited {
+  border-color: var(--court-blue);
+  background: color-mix(in srgb, var(--paper) 82%, var(--court-blue) 18%);
+}
+
+.station-kicker,
+.deduction-kicker,
+.local-deduction span {
+  font-family: var(--doc);
+  font-size: 0.58rem;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--court-blue);
+  font-weight: 800;
+}
+
+.station-label {
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.station-detail {
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: var(--ink-mid);
+}
+
+.deduction-panel {
+  margin-top: 18px;
+  padding: 16px 18px;
+  background: var(--paper-2);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-card);
+}
+
+.deduction-panel ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+
+.deduction-panel li {
+  margin: 6px 0;
+  line-height: 1.4;
+}
+
+.local-deduction {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+  line-height: 1.45;
+}
+
+.local-deduction span {
+  display: block;
+  margin-bottom: 5px;
 }
 
 /* ---------------------------------------------------------------- portraits */
@@ -1987,12 +2221,7 @@ button {
 @media (min-width: 1040px) {
   .shell {
     grid-template-columns: minmax(0, 1fr) 24rem;
-    grid-template-rows: auto 2px minmax(0, 1fr);
-  }
-
-  .bar,
-  .progress {
-    grid-column: 1 / -1;
+    grid-template-rows: minmax(0, 1fr);
   }
 
   .stage {
@@ -2007,8 +2236,7 @@ button {
     box-shadow: none;
   }
 
-  .dock-close,
-  .bar-tools {
+  .dock-close {
     display: none;
   }
 }
@@ -2016,21 +2244,6 @@ button {
 @media (max-width: 640px) {
   body {
     font-size: 17px;
-  }
-
-  .bar {
-    flex-wrap: wrap;
-    gap: 10px 16px;
-    padding: 12px 16px;
-  }
-
-  .bar-scene {
-    order: 3;
-    flex-basis: 100%;
-  }
-
-  .bar-meter {
-    width: 9rem;
   }
 
   .stage {
@@ -2057,6 +2270,28 @@ button {
   .portrait--stage {
     width: 148px;
     height: 148px;
+  }
+
+  .dm-panel {
+    min-height: 430px;
+    max-height: 64vh;
+  }
+
+  .dm-feed {
+    padding: 14px 12px;
+  }
+
+  .dm-row {
+    max-width: 96%;
+  }
+
+  .dm-toolbar,
+  .dm-footer {
+    padding: 10px 12px;
+  }
+
+  .dm-status {
+    display: none;
   }
 
   .stand:not(.stand--action) .say::before,
@@ -2352,11 +2587,6 @@ button {
   font-size: 0.95rem;
   line-height: 1.45;
   color: var(--ink-mid);
-}
-
-/* The "Menu" affordance in the top bar — a text-tier control, low emphasis (§8.5). */
-.bar-menu {
-  flex: none;
 }
 
 /* ---------------------------------------------------------------- debrief crest

@@ -1004,6 +1004,32 @@ export const brooksCase: CaseFile = {
       prompt:
         "The bailiff brings the exhibits to the jury box. Open each one — anything you leave " +
         "unopened is not in your hands when you go to question the witness.",
+      stations: [
+        {
+          id: "station_lena_workstation",
+          label: "Lena's workstation diagram",
+          detail: "Measure the sixty-foot distance and the broken line of sight into Studio B.",
+          evidenceIds: ["ev_sound_test"],
+        },
+        {
+          id: "station_lena_statement",
+          label: "Initial police statement",
+          detail: "Read the first version: she could not identify the person's face.",
+          evidenceIds: ["ev_lena_police_statement"],
+        },
+        {
+          id: "station_lena_coatrack",
+          label: "Coat rack",
+          detail: "Compare the dark jackets staff wore that night, including Lena's.",
+          evidenceIds: ["ev_dark_jacket"],
+        },
+      ],
+      questions: [
+        "Did Lena hear the complete sentence or only fragments?",
+        "Where was Lena during the delay, including the restroom trip?",
+        "Did news coverage affect her identification?",
+      ],
+      localDeduction: "Lena may be sincere while still being mistaken.",
       evidenceIds: ["ev_lena_police_statement", "ev_sound_test", "ev_credit_dispute", "ev_dark_jacket"],
     },
     {
@@ -1195,6 +1221,32 @@ export const brooksCase: CaseFile = {
       prompt:
         "The footage plays on the courtroom monitor: 9:14, the empty desk, and four torn seconds " +
         "at 9:34. Open the record alongside it.",
+      stations: [
+        {
+          id: "station_marcus_monitor",
+          label: "Security monitor",
+          detail: "Scrub the 9:14 and 9:34 clips frame by frame.",
+          evidenceIds: ["ev_hallway_footage"],
+        },
+        {
+          id: "station_marcus_export",
+          label: "Export metadata",
+          detail: "Confirm the jury received an exported copy, not the original server file.",
+          evidenceIds: ["ev_admin_list"],
+        },
+        {
+          id: "station_marcus_map",
+          label: "Building map",
+          detail: "Trace the front, garage, and service-door routes.",
+          evidenceIds: ["ev_alarm_log"],
+        },
+      ],
+      questions: [
+        "Could an exported copy be edited?",
+        "Who could enter without passing the front desk?",
+        "Who could access the administrator account?",
+      ],
+      localDeduction: "\"No unknown visitor entered the front\" does not mean nobody else entered the building.",
       evidenceIds: ["ev_hallway_footage", "ev_maintenance_log", "ev_alarm_log", "ev_admin_list"],
     },
     {
@@ -1386,6 +1438,32 @@ export const brooksCase: CaseFile = {
       prompt:
         "The forensics file is passed to the jury box. Read it yourself — the prosecution has been " +
         "summarising it for two days.",
+      stations: [
+        {
+          id: "station_shah_award",
+          label: "Forensics table",
+          detail: "Rotate the award and inspect the blood, wiped areas, and fingerprint positions.",
+          evidenceIds: ["ev_forensics", "ev_award"],
+        },
+        {
+          id: "station_shah_watch",
+          label: "Watch examination",
+          detail: "Review repair notes showing the watch had malfunctioned earlier.",
+          evidenceIds: ["ev_watch", "ev_watch_note"],
+        },
+        {
+          id: "station_shah_time",
+          label: "Time-of-death slider",
+          detail: "Check every event that falls inside the 9:25-9:50 window.",
+          evidenceIds: ["ev_autopsy"],
+        },
+      ],
+      questions: [
+        "Does 9:32 establish the murder time?",
+        "Why was the upper part of the award wiped while the base was not?",
+        "Could an attacker trusted by Maya approach without a struggle?",
+      ],
+      localDeduction: "The medical evidence supports several sequences, not one exact reconstruction.",
       evidenceIds: ["ev_forensics", "ev_autopsy", "ev_award", "ev_watch", "ev_watch_note"],
     },
     {
@@ -1557,6 +1635,32 @@ export const brooksCase: CaseFile = {
       next: "scene_cole_transcript",
       requireAll: true,
       prompt: "What the police collected — and, more usefully, when they stopped collecting.",
+      stations: [
+        {
+          id: "station_cole_board",
+          label: "Investigation board",
+          detail: "Arrange when each suspect and clue first entered the investigation.",
+          evidenceIds: ["ev_cole_notes"],
+        },
+        {
+          id: "station_cole_message",
+          label: "Message recovery tool",
+          detail: "Place the threatening excerpt beside the surrounding fragments.",
+          evidenceIds: ["ev_evan_message", "ev_message_thread"],
+        },
+        {
+          id: "station_cole_computer",
+          label: "Computer activity panel",
+          detail: "Inspect Evan's Editing Room account activity around the deletion.",
+          evidenceIds: ["ev_access_log", "ev_editing_log"],
+        },
+      ],
+      questions: [
+        "Why was Richard interviewed only after Evan's arrest?",
+        "Was the missing report recovered?",
+        "Could another person use Evan's computer or Maya's account?",
+      ],
+      localDeduction: "Evidence can point toward Evan while investigative choices also increase uncertainty.",
       evidenceIds: ["ev_cole_notes", "ev_message_thread", "ev_access_log", "ev_editing_log"],
     },
     {
@@ -1741,6 +1845,32 @@ export const brooksCase: CaseFile = {
       next: "scene_vale_transcript",
       requireAll: true,
       prompt: "The payment records the defense has been waiting all trial to hand you.",
+      stations: [
+        {
+          id: "station_vale_garage",
+          label: "Parking-garage photos",
+          detail: "Confirm the laptop was already in Richard's car.",
+          evidenceIds: ["ev_laptop_photo", "ev_garage_log"],
+        },
+        {
+          id: "station_vale_records",
+          label: "Northstar records desk",
+          detail: "Compare the contract, email, payroll notice, and R. Vale Payments folder.",
+          evidenceIds: ["ev_northstar_contract", "ev_northstar_email", "ev_payroll_notice", "ev_vale_folder"],
+        },
+        {
+          id: "station_vale_access",
+          label: "Phone and access panel",
+          detail: "Inspect the location-data gap, administrator credentials, and physical key.",
+          evidenceIds: ["ev_phone_gap", "ev_service_key"],
+        },
+      ],
+      questions: [
+        "What exactly did Richard return to retrieve?",
+        "When did he learn Maya copied the payment records?",
+        "Was he the R.V. in Maya's calendar?",
+      ],
+      localDeduction: "Richard's presence is established, but his reason changes after physical evidence contradicts it.",
       evidenceIds: [
         "ev_northstar_contract",
         "ev_northstar_email",

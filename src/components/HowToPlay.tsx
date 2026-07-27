@@ -29,7 +29,7 @@ const STEPS: { icon: ReactNode; head: string; body: string }[] = [
     icon: <TabIcon tab="timeline" />,
     head: "Build reasonable doubt",
     body:
-      "Every contradiction you find raises the doubt meter in the top bar. When the jury deliberates and votes, they are persuaded by the record you built — not by sincerity.",
+      "Every contradiction you find raises reasonable doubt. When the jury deliberates and votes, they are persuaded by the record you built — not by sincerity.",
   },
 ];
 

@@ -137,7 +137,7 @@ export type SceneType = Scene["type"];
 
 interface SceneBase {
   id: string;
-  /** Shown in the caption bar. Keep it short — it is the player's sense of place. */
+  /** Scene label. Keep it short — it is the player's sense of place. */
   title: string;
   next?: string;
 }
@@ -162,8 +162,18 @@ export interface EvidenceReviewScene extends SceneBase {
   type: "evidence_review";
   prompt: string;
   evidenceIds: string[];
+  stations?: InvestigationStation[];
+  questions?: string[];
+  localDeduction?: string;
   /** Every item must be opened before the scene will let the player leave. */
   requireAll?: boolean;
+}
+
+export interface InvestigationStation {
+  id: string;
+  label: string;
+  detail: string;
+  evidenceIds?: string[];
 }
 
 export interface CrossExaminationScene extends SceneBase {

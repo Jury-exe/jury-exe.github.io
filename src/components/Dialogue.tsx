@@ -4,16 +4,7 @@ import { characterById } from "../store/selectors";
 import type { DialogueLine } from "../types/case";
 import { Portrait } from "./Portrait";
 
-/**
- * The witness stand. One speaker holds the floor at a time, staged at portrait scale with the
- * room behind them, and their line types itself onto the record — because a transcript that
- * arrives all at once is a document, and a transcript that arrives a beat at a time is testimony.
- *
- * Everything already said is still recoverable: the full record slides up over the stage (§9.x
- * keeps the reading surface uncluttered by default, but a juror may always look back). The cast
- * strip along the top is the room — whoever has spoken in this scene stands there, and the
- * speaker holding the floor is the one at full value. Nobody is tinted by which side they serve.
- */
+/** Courtroom testimony as a DM thread: the record accumulates like a group chat. */
 
 const CHAR_MS = 16; // typing cadence; a line lands in well under a second
 const AUTO_HOLD_MS = 1100; // beat between lines when the player hands over the pacing
@@ -45,6 +36,7 @@ export function Dialogue({
   const [auto, setAuto] = useState(false);
   const [recordOpen, setRecordOpen] = useState(false);
   const reduced = usePrefersReducedMotion();
+  const feedEnd = useRef<HTMLDivElement>(null);
   const recordEnd = useRef<HTMLDivElement>(null);
 
   const line: DialogueLine | undefined = lines[index];
@@ -121,6 +113,12 @@ export function Dialogue({
     if (recordOpen) recordEnd.current?.scrollIntoView({ block: "end" });
   }, [recordOpen, index]);
 
+  useEffect(() => {
+    feedEnd.current?.scrollIntoView({ block: "end" });
+  }, [index, typed]);
+
+  const visibleLines = lines.slice(0, index + 1);
+
   return (
     <div className="dialogue">
       {cast.length > 1 && (
@@ -138,34 +136,53 @@ export function Dialogue({
         </div>
       )}
 
-      {/* The stand itself. Clicking anywhere on it advances — the whole surface is the button. */}
       <div
-        className={`stand ${isAction ? "stand--action" : `stand--${speaker?.side ?? "court"}`}`}
+        className="dm-panel"
         onClick={advance}
-        role="presentation"
+        role="log"
+        aria-live="polite"
       >
-        {!isAction && (
-          <div className="stand-figure" key={line?.speakerId}>
-            <Portrait id={line?.speakerId} size="stage" />
-          </div>
-        )}
+        <div className="dm-toolbar">
+          <span className="dm-channel">Courtroom messages</span>
+          <span className="dm-status">{auto ? "Auto-playing" : typing ? "Typing..." : "Ready"}</span>
+        </div>
 
-        <div className="say">
-          {!isAction && (
-            <p className="say-plate">
-              <span className="say-name">{speaker?.name}</span>
-              <span className="say-role">{speaker?.role}</span>
-            </p>
-          )}
-          <p className={`say-text ${isAction ? "say-text--action" : ""}`}>
-            {text.slice(0, typed)}
-            <span className={`caret ${typing ? "caret--on" : ""}`} aria-hidden="true" />
-          </p>
-          {!typing && (
-            <span className="say-hint" aria-hidden="true">
-              {isLast ? completeLabel : "click, space or ↵"}
-            </span>
-          )}
+        <ol className="dm-feed">
+          {visibleLines.map((l, i) => {
+            const s = l.speakerId ? characterById(caseFile, l.speakerId) : undefined;
+            const current = i === index;
+            const message = current ? l.text.slice(0, typed) : l.text;
+
+            if (l.action || !s) {
+              return (
+                <li key={i} className="dm-row dm-row--system">
+                  <p className="dm-system">{message}</p>
+                </li>
+              );
+            }
+
+            return (
+              <li key={i} className={`dm-row dm-row--${s.side}`}>
+                <Portrait id={l.speakerId} size="sm" />
+                <div className="dm-message">
+                  <p className="dm-meta">
+                    <span className="dm-name">{s.name}</span>
+                    <span className="dm-role">{s.role}</span>
+                  </p>
+                  <p className="dm-bubble">
+                    {message}
+                    {current && <span className={`caret ${typing ? "caret--on" : ""}`} aria-hidden="true" />}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+          <div ref={feedEnd} />
+        </ol>
+
+        <div className="dm-footer" aria-hidden="true">
+          <span>{index + 1} / {lines.length}</span>
+          {!typing && <span>{isLast ? completeLabel : "click, space or Enter"}</span>}
         </div>
       </div>
 

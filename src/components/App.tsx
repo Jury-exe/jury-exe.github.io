@@ -15,7 +15,7 @@ import { TitleScreen } from "./TitleScreen";
  */
 type Screen = "title" | "intro" | "playing" | "credits" | "howto";
 
-/** Lets any component inside a run (the top bar, the debrief) return to the menu without
+/** Lets any component inside a run (such as the debrief) return to the menu without
  *  threading a callback through every scene. */
 const ShellNavContext = createContext<{ returnToMenu: () => void } | null>(null);
 
