@@ -18,6 +18,7 @@ export interface CaseFile {
   witnessQuestions?: WitnessQuestion[];
   theorySeeds?: CaseTheorySeed[];
   deliberationArguments?: DeliberationArgument[];
+  gameplayScript?: GameplayScriptScene[];
   scenes: Scene[];
   startSceneId: string;
   truth: CaseTruth;
@@ -153,6 +154,61 @@ export interface DeliberationArgument {
   evidenceIds: string[];
   weakness: "missing_assumption" | "contradicts_timeline" | "stricken_reliance" | "unsupported" | "sound";
   responseHint: string;
+}
+
+export type GameplayPieceLane = "confirmed" | "uncertain" | "discard";
+
+export interface GameplayTimelinePiece {
+  id: string;
+  label: string;
+  time?: string;
+  lane: GameplayPieceLane;
+  detail?: string;
+}
+
+export interface GameplayFlagTask {
+  target: string;
+  flag: "Contradiction" | "Unsupported" | "Uncertain";
+  detail: string;
+}
+
+export interface GameplayConnectionTask {
+  from: string;
+  to: string;
+  relationship:
+    | "Supports"
+    | "Conflicts with"
+    | "Creates opportunity"
+    | "Depends on"
+    | "May have influenced"
+    | "Creates capability"
+    | "Provides an innocent explanation"
+    | "May have shaped"
+    | "Keeps alternative opportunity open";
+  limit?: string;
+}
+
+export interface GameplayClaimCard {
+  id: string;
+  text: string;
+  category: "agreed" | "disputed" | "conclusion";
+}
+
+export interface GameplayScriptScene {
+  id: string;
+  title: string;
+  phase?: string;
+  witnessId?: string;
+  lines: DialogueLine[];
+  requiredEvidenceIds: string[];
+  optionalEvidenceIds?: string[];
+  timelinePieces?: GameplayTimelinePiece[];
+  flagTask?: GameplayFlagTask;
+  connectionTask?: GameplayConnectionTask;
+  claimCards?: GameplayClaimCard[];
+  puzzle?: string;
+  deduction: string;
+  unlockedQuestion?: string;
 }
 
 /** The juror's timeline tool. Entries are authored; the player unlocks them by playing. */
