@@ -156,37 +156,41 @@ export interface DeliberationArgument {
   responseHint: string;
 }
 
-/** The juror's timeline tool. Entries are authored; the player unlocks them by playing. */
-export interface TimelineEntry {
-  id: string;
-  time: string;
-  text: string;
-  /** Which account an entry comes from — the timeline is not neutral ground. */
-  source: "prosecution" | "defense" | "record" | "disputed";
-}
+export type GameplayPieceLane = "confirmed" | "uncertain" | "discard";
 
 export interface GameplayTimelinePiece {
   id: string;
   label: string;
   time?: string;
-  lane: "confirmed" | "uncertain" | "discard";
+  lane: GameplayPieceLane;
   detail?: string;
+}
+
+export interface GameplayFlagTask {
+  target: string;
+  flag: "Contradiction" | "Unsupported" | "Uncertain";
+  detail: string;
+}
+
+export interface GameplayConnectionTask {
+  from: string;
+  to: string;
+  relationship:
+    | "Supports"
+    | "Conflicts with"
+    | "Creates opportunity"
+    | "Depends on"
+    | "May have influenced"
+    | "Creates capability"
+    | "Provides an innocent explanation"
+    | "May have shaped"
+    | "Keeps alternative opportunity open";
+  limit?: string;
 }
 
 export interface GameplayConnectionPair {
   from: string;
   to: string;
-}
-
-export interface GameplayConnectionTask extends GameplayConnectionPair {
-  relationship: string;
-  limit?: string;
-}
-
-export interface GameplayFlagTask {
-  target: string;
-  flag: string;
-  detail: string;
 }
 
 export interface GameplayTimelineOrderTask {
@@ -196,19 +200,28 @@ export interface GameplayTimelineOrderTask {
 export interface GameplayScriptScene {
   id: string;
   title: string;
-  phase: string;
+  phase?: string;
   witnessId?: string;
   lines: DialogueLine[];
   requiredEvidenceIds: string[];
   optionalEvidenceIds?: string[];
   timelinePieces?: GameplayTimelinePiece[];
-  flagTask?: GameplayFlagTask;
   timelineOrderTask?: GameplayTimelineOrderTask;
+  flagTask?: GameplayFlagTask;
   connectionTask?: GameplayConnectionTask;
   connectionTasks?: GameplayConnectionTask[];
   puzzle?: string;
   deduction: string;
   unlockedQuestion?: string;
+}
+
+/** The juror's timeline tool. Entries are authored; the player unlocks them by playing. */
+export interface TimelineEntry {
+  id: string;
+  time: string;
+  text: string;
+  /** Which account an entry comes from — the timeline is not neutral ground. */
+  source: "prosecution" | "defense" | "record" | "disputed";
 }
 
 export interface Testimony {
@@ -276,14 +289,20 @@ export interface DialogueLine {
   /** A cast id, or omitted for stage direction / narration. */
   speakerId?: string;
   text: string;
+  /** Source ids for desk pieces introduced alongside this line. */
+  revealsPieceIds?: string[];
+  /** Source ids that must be placed before this line can advance. */
+  requiresPlacedPieceIds?: string[];
+  /** Timeline source ids that must be stacked in order before this line can advance. */
+  requiresTimelineOrderIds?: string[];
+  /** Source id pairs that must be joined with red string before this line can advance. */
+  requiresConnectionPairs?: GameplayConnectionPair[];
   /** Renders as stage direction rather than speech. */
   action?: boolean;
+  /** Pauses on this line and asks the player to judge whether it should be flagged. */
   requiresReview?: boolean;
+  /** The expected resolution when this line pauses for review. */
   reviewAnswer?: "clear" | "flag";
-  revealsPieceIds?: string[];
-  requiresPlacedPieceIds?: string[];
-  requiresTimelineOrderIds?: string[];
-  requiresConnectionPairs?: GameplayConnectionPair[];
 }
 
 /**

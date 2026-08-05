@@ -12,7 +12,7 @@ const CREDITS: { role: string; who: string }[] = [
 
 export function Credits({ onBack }: { onBack: () => void }) {
   return (
-    <main className="sheet-screen fade-in">
+    <main className="sheet-screen sheet-screen--caseboard fade-in">
       <section className="sheet">
         <header className="sheet-head">
           <VerdictSeal className="sheet-crest" />

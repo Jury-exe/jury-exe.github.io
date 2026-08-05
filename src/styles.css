@@ -1078,7 +1078,7 @@ button {
 }
 
 .workspace-piece--evidence-object {
-  width: min(260px, calc(100% - 56px));
+  width: min(300px, calc(100% - 56px));
   min-height: 0;
   grid-template-columns: minmax(0, 1fr) 26px;
   grid-template-rows: 30px;

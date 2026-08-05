@@ -1048,7 +1048,7 @@ export const brooksCase: CaseFile = {
         },
         {
           speakerId: "char_judge",
-          text: "Drag Event 1, Event 2, and Event 3 onto the board. Snap them together vertically in timeline order.",
+          text: "Drag A, B, and C onto the board. Snap them together vertically in timeline order.",
           revealsPieceIds: ["gptl_tutorial_a", "gptl_tutorial_b", "gptl_tutorial_c"],
           requiresPlacedPieceIds: ["gptl_tutorial_a", "gptl_tutorial_b", "gptl_tutorial_c"],
           requiresTimelineOrderIds: ["gptl_tutorial_a", "gptl_tutorial_b", "gptl_tutorial_c"],
@@ -1074,21 +1074,21 @@ export const brooksCase: CaseFile = {
         {
           id: "gptl_tutorial_a",
           label: "Maya Chen is found dead.",
-          time: "Event 1",
+          time: "Evidence A",
           lane: "confirmed",
           detail: "Start with the event the court agrees happened: Maya is dead.",
         },
         {
           id: "gptl_tutorial_b",
           label: "The Commonwealth charges Evan.",
-          time: "Event 2",
+          time: "Evidence B",
           lane: "confirmed",
           detail: "A charge is an accusation. It is not proof that Evan killed Maya.",
         },
         {
           id: "gptl_tutorial_c",
           label: "The arrest headline runs.",
-          time: "Event 3",
+          time: "Evidence C",
           lane: "confirmed",
           detail: "A headline can make an accusation feel settled before evidence is tested.",
         },
@@ -1117,7 +1117,7 @@ export const brooksCase: CaseFile = {
         },
       ],
       puzzle:
-        "1. Put the timeline together in order: Event 1, then Event 2, then Event 3.\n2. Place Evidence 1, 2, and 3.\n3. Draw red string from each evidence object to its matching timeline piece.",
+        "1. Put the timeline together in order: A, then B, then C.\n2. Place Evidence 1, 2, and 3.\n3. Draw red string from each evidence object to its matching timeline piece.",
       deduction:
         "A timeline records what evidence establishes. Red string records why two pieces matter together. Neither turns an accusation into proof.",
     },
