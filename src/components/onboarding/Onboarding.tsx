@@ -65,154 +65,158 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <section className="scene scene--onboard">
-      <header className="scene-head">
-        <h2>Before you begin</h2>
-        <p className="scene-phase">Research session · Jury.exe</p>
-      </header>
-
-      {step === "consent" && (
-        <div className="onboard-panel">
-          <p className="prompt">Informed consent</p>
-          <div className="onboard-consent">
-            <p>
-              <em>[PLACEHOLDER — replace with your IRB-approved consent form.]</em>
-            </p>
-            <p>
-              You are invited to take part in a research study on how people reason about
-              evidence and the standard of proof. You will play through an interactive courtroom
-              scenario and answer some questions. Participation is voluntary and you may stop at
-              any time.
-            </p>
-            <p>
-              The application records the choices you make and how long you take, tied only to a
-              random session code — not to your name. This scenario depicts a criminal trial,
-              including the possibility that an innocent person is convicted; if that framing is
-              distressing you may withdraw at any point.
-            </p>
+    <main className="sheet-screen sheet-screen--caseboard fade-in">
+      <section className="sheet sheet--research scene--onboard">
+        <header className="sheet-head">
+          <div>
+            <h2>Before you begin</h2>
+            <p className="sheet-phase">Research session · Jury.exe</p>
           </div>
-          <label className="onboard-check">
-            <input
-              type="checkbox"
-              checked={consented}
-              onChange={(e) => setConsented(e.target.checked)}
-            />
-            I have read the above and consent to take part.
-          </label>
-          <div className="actions actions--sticky">
-            <button
-              type="button"
-              className="btn btn--primary"
-              disabled={!consented}
-              onClick={() => setStep("covariates")}
-            >
-              Continue
-            </button>
+        </header>
+
+        {step === "consent" && (
+          <div className="onboard-panel">
+            <p className="prompt">Informed consent</p>
+            <div className="onboard-consent">
+              <p>
+                <em>[PLACEHOLDER — replace with your IRB-approved consent form.]</em>
+              </p>
+              <p>
+                You are invited to take part in a research study on how people reason about
+                evidence and the standard of proof. You will play through an interactive courtroom
+                scenario and answer some questions. Participation is voluntary and you may stop at
+                any time.
+              </p>
+              <p>
+                The application records the choices you make and how long you take, tied only to a
+                random session code — not to your name. This scenario depicts a criminal trial,
+                including the possibility that an innocent person is convicted; if that framing is
+                distressing you may withdraw at any point.
+              </p>
+            </div>
+            <label className="onboard-check">
+              <input
+                type="checkbox"
+                checked={consented}
+                onChange={(e) => setConsented(e.target.checked)}
+              />
+              I have read the above and consent to take part.
+            </label>
+            <div className="actions actions--sticky">
+              <button
+                type="button"
+                className="btn btn--primary"
+                disabled={!consented}
+                onClick={() => setStep("covariates")}
+              >
+                Continue
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {step === "covariates" && (
-        <div className="onboard-panel">
-          <p className="prompt">A few questions about you</p>
+        {step === "covariates" && (
+          <div className="onboard-panel">
+            <p className="prompt">A few questions about you</p>
 
-          <fieldset className="onboard-field">
-            <legend>Age</legend>
-            <div className="onboard-opts">
-              {AGE_BANDS.map((b) => (
-                <label key={b} className={`onboard-opt ${ageBand === b ? "onboard-opt--on" : ""}`}>
-                  <input type="radio" name="age" checked={ageBand === b} onChange={() => setAgeBand(b)} />
-                  {b}
+            <fieldset className="onboard-field">
+              <legend>Age</legend>
+              <div className="onboard-opts">
+                {AGE_BANDS.map((b) => (
+                  <label key={b} className={`onboard-opt ${ageBand === b ? "onboard-opt--on" : ""}`}>
+                    <input type="radio" name="age" checked={ageBand === b} onChange={() => setAgeBand(b)} />
+                    {b}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset className="onboard-field">
+              <legend>Highest education completed</legend>
+              <div className="onboard-opts">
+                {EDUCATION.map((e) => (
+                  <label key={e} className={`onboard-opt ${education === e ? "onboard-opt--on" : ""}`}>
+                    <input type="radio" name="edu" checked={education === e} onChange={() => setEducation(e)} />
+                    {e}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset className="onboard-field">
+              <legend>Have you ever served on a jury?</legend>
+              <div className="onboard-opts">
+                <label className={`onboard-opt ${priorJuryService === true ? "onboard-opt--on" : ""}`}>
+                  <input type="radio" name="jury" checked={priorJuryService === true} onChange={() => setPriorJuryService(true)} />
+                  Yes
                 </label>
-              ))}
-            </div>
-          </fieldset>
-
-          <fieldset className="onboard-field">
-            <legend>Highest education completed</legend>
-            <div className="onboard-opts">
-              {EDUCATION.map((e) => (
-                <label key={e} className={`onboard-opt ${education === e ? "onboard-opt--on" : ""}`}>
-                  <input type="radio" name="edu" checked={education === e} onChange={() => setEducation(e)} />
-                  {e}
+                <label className={`onboard-opt ${priorJuryService === false ? "onboard-opt--on" : ""}`}>
+                  <input type="radio" name="jury" checked={priorJuryService === false} onChange={() => setPriorJuryService(false)} />
+                  No
                 </label>
+              </div>
+            </fieldset>
+
+            <fieldset className="onboard-field">
+              <legend>Do you have any formal legal training?</legend>
+              <div className="onboard-opts">
+                <label className={`onboard-opt ${legalTraining === true ? "onboard-opt--on" : ""}`}>
+                  <input type="radio" name="legal" checked={legalTraining === true} onChange={() => setLegalTraining(true)} />
+                  Yes
+                </label>
+                <label className={`onboard-opt ${legalTraining === false ? "onboard-opt--on" : ""}`}>
+                  <input type="radio" name="legal" checked={legalTraining === false} onChange={() => setLegalTraining(false)} />
+                  No
+                </label>
+              </div>
+            </fieldset>
+
+            <div className="actions actions--sticky">
+              <button type="button" className="btn btn--primary" onClick={() => setStep("scales")}>
+                Continue
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === "scales" && (
+          <div className="onboard-panel">
+            <p className="prompt">How much do you agree with each statement?</p>
+            <p className="onboard-hint">
+              <em>[PLACEHOLDER items — swap for a licensed validated attitude scale.]</em> 1 =
+              strongly disagree, 5 = strongly agree.
+            </p>
+            <ul className="onboard-scale">
+              {SCALE_ITEMS.map((item) => (
+                <li key={item.id} className="onboard-scale-row">
+                  <p className="onboard-scale-text">{item.text}</p>
+                  <div className="onboard-likert">
+                    {LIKERT.map((v) => (
+                      <label
+                        key={v}
+                        className={`onboard-likert-dot ${scaleResponses[item.id] === v ? "onboard-likert-dot--on" : ""}`}
+                      >
+                        <input
+                          type="radio"
+                          name={item.id}
+                          checked={scaleResponses[item.id] === v}
+                          onChange={() => setScaleResponses((r) => ({ ...r, [item.id]: v }))}
+                        />
+                        {v}
+                      </label>
+                    ))}
+                  </div>
+                </li>
               ))}
+            </ul>
+            <div className="actions actions--sticky">
+              <button type="button" className="btn btn--primary" onClick={finish}>
+                Begin the study
+              </button>
             </div>
-          </fieldset>
-
-          <fieldset className="onboard-field">
-            <legend>Have you ever served on a jury?</legend>
-            <div className="onboard-opts">
-              <label className={`onboard-opt ${priorJuryService === true ? "onboard-opt--on" : ""}`}>
-                <input type="radio" name="jury" checked={priorJuryService === true} onChange={() => setPriorJuryService(true)} />
-                Yes
-              </label>
-              <label className={`onboard-opt ${priorJuryService === false ? "onboard-opt--on" : ""}`}>
-                <input type="radio" name="jury" checked={priorJuryService === false} onChange={() => setPriorJuryService(false)} />
-                No
-              </label>
-            </div>
-          </fieldset>
-
-          <fieldset className="onboard-field">
-            <legend>Do you have any formal legal training?</legend>
-            <div className="onboard-opts">
-              <label className={`onboard-opt ${legalTraining === true ? "onboard-opt--on" : ""}`}>
-                <input type="radio" name="legal" checked={legalTraining === true} onChange={() => setLegalTraining(true)} />
-                Yes
-              </label>
-              <label className={`onboard-opt ${legalTraining === false ? "onboard-opt--on" : ""}`}>
-                <input type="radio" name="legal" checked={legalTraining === false} onChange={() => setLegalTraining(false)} />
-                No
-              </label>
-            </div>
-          </fieldset>
-
-          <div className="actions actions--sticky">
-            <button type="button" className="btn btn--primary" onClick={() => setStep("scales")}>
-              Continue
-            </button>
           </div>
-        </div>
-      )}
-
-      {step === "scales" && (
-        <div className="onboard-panel">
-          <p className="prompt">How much do you agree with each statement?</p>
-          <p className="onboard-hint">
-            <em>[PLACEHOLDER items — swap for a licensed validated attitude scale.]</em> 1 =
-            strongly disagree, 5 = strongly agree.
-          </p>
-          <ul className="onboard-scale">
-            {SCALE_ITEMS.map((item) => (
-              <li key={item.id} className="onboard-scale-row">
-                <p className="onboard-scale-text">{item.text}</p>
-                <div className="onboard-likert">
-                  {LIKERT.map((v) => (
-                    <label
-                      key={v}
-                      className={`onboard-likert-dot ${scaleResponses[item.id] === v ? "onboard-likert-dot--on" : ""}`}
-                    >
-                      <input
-                        type="radio"
-                        name={item.id}
-                        checked={scaleResponses[item.id] === v}
-                        onChange={() => setScaleResponses((r) => ({ ...r, [item.id]: v }))}
-                      />
-                      {v}
-                    </label>
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ul>
-          <div className="actions actions--sticky">
-            <button type="button" className="btn btn--primary" onClick={finish}>
-              Begin the study
-            </button>
-          </div>
-        </div>
-      )}
-    </section>
+        )}
+      </section>
+    </main>
   );
 }

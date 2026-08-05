@@ -35,7 +35,7 @@ const STEPS: { icon: ReactNode; head: string; body: string }[] = [
 
 export function HowToPlay({ onBack }: { onBack: () => void }) {
   return (
-    <main className="sheet-screen fade-in">
+    <main className="sheet-screen sheet-screen--caseboard fade-in">
       <section className="sheet sheet--wide">
         <header className="sheet-head">
           <div>

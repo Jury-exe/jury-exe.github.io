@@ -599,14 +599,6 @@ button {
   background: rgba(246, 235, 214, 0.97);
 }
 
-.chat-line--flagging {
-  cursor: crosshair;
-}
-
-.chat-line--flagging .chat-bubble {
-  border-color: rgba(166, 95, 44, 0.42);
-}
-
 .chat-line--current .chat-bubble {
   border-color: rgba(166, 95, 44, 0.46);
 }
@@ -650,25 +642,6 @@ button {
   padding: 10px 12px;
   border-top: 1px solid var(--edge);
   background: rgba(244, 236, 217, 0.82);
-}
-
-.flag-suggestion {
-  margin: 8px 4px 0;
-  padding: 4px 7px;
-  border: 1px solid rgba(196, 122, 92, 0.58);
-  background: #fff1b9;
-  color: var(--warning);
-  font-family: var(--doc);
-  font-size: 0.6rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-
-.flag-suggestion:hover {
-  border-color: var(--hover);
-  color: var(--hover);
 }
 
 .line-review-actions {
@@ -844,7 +817,6 @@ button {
 .evidence-mini-object:hover,
 .investigation .timeline-mini-card:hover,
 .flag-pin:hover,
-.workspace-flag-button:hover,
 .desk-button:hover {
   border-color: var(--hover);
 }
@@ -1291,53 +1263,6 @@ button {
   font-family: var(--doc);
   font-size: 0.62rem;
   color: var(--stone);
-}
-
-.workspace-flag-dock {
-  position: absolute;
-  left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
-  z-index: 4;
-  display: flex;
-  justify-items: center;
-  gap: 8px;
-}
-
-.workspace-flag-button {
-  position: relative;
-  width: 42px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  border: 1px solid rgba(196, 122, 92, 0.58);
-  background: #fff8e8;
-  color: var(--warning);
-  font-family: var(--doc);
-  font-weight: 900;
-  cursor: pointer;
-}
-
-.workspace-flag-button[aria-pressed="true"] {
-  border-color: var(--hover);
-  background: rgba(166, 95, 44, 0.16);
-  color: var(--hover);
-  box-shadow: 0 0 0 3px rgba(166, 95, 44, 0.14);
-}
-
-.workspace-flag-button span {
-  position: absolute;
-  right: -7px;
-  top: -7px;
-  min-width: 18px;
-  height: 18px;
-  display: grid;
-  place-items: center;
-  padding: 0 4px;
-  border: 1px solid var(--paper-shadow);
-  background: var(--warning);
-  color: var(--on-accent);
-  font-size: 0.58rem;
 }
 
 .flag-popover {
@@ -3554,6 +3479,7 @@ button {
 }
 
 .sheet-screen {
+  position: relative;
   height: 100dvh;
   overflow-y: auto;
   display: grid;
@@ -3562,6 +3488,29 @@ button {
   background:
     radial-gradient(1100px 560px at 18% -14%, rgba(207, 218, 228, 0.1) 0%, transparent 68%),
     var(--paper);
+}
+
+.sheet-screen--caseboard {
+  align-items: start;
+  padding: clamp(14px, 3vw, 36px);
+  background-color: var(--desk-brown);
+  background-image:
+    radial-gradient(circle at 18% 24%, rgba(255, 228, 180, 0.08) 0 1px, transparent 1.5px),
+    linear-gradient(180deg, rgba(255, 235, 198, 0.06), rgba(37, 24, 17, 0.14));
+  background-size: 28px 28px, 100% 100%;
+  isolation: isolate;
+}
+
+.sheet-screen--caseboard::before {
+  content: "";
+  position: fixed;
+  inset: clamp(10px, 1.8vw, 22px);
+  z-index: -1;
+  pointer-events: none;
+  border: 2px solid rgba(70, 42, 23, 0.46);
+  box-shadow:
+    inset 0 0 0 8px rgba(79, 48, 27, 0.22),
+    inset 0 18px 48px rgba(255, 228, 180, 0.07);
 }
 
 /* THE TITLE SCREEN IS ONE PICTURE.
@@ -3578,7 +3527,7 @@ button {
   place-items: center;
   padding: 40px 24px;
   text-align: center;
-  background: var(--paper);
+  background: var(--desk-brown);
 }
 
 /* The same shaft of window light that falls across the stage, so the menu and the courtroom
@@ -3596,8 +3545,8 @@ button {
   background: linear-gradient(
     104deg,
     transparent 14%,
-    rgba(207, 218, 228, 0.05) 32%,
-    rgba(207, 218, 228, 0.07) 40%,
+    rgba(255, 246, 223, 0.05) 32%,
+    rgba(255, 246, 223, 0.07) 40%,
     transparent 62%
   );
 }
@@ -3607,14 +3556,31 @@ button {
    the window bank belong below the wordmark, not jammed against the top edge. */
 .title-art {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 6vh;
+  inset: -3vh -3vw;
   z-index: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
   pointer-events: none;
+  filter: blur(2.5px) saturate(0.82) contrast(1.04);
+  transform: scale(1.035);
+  transform-origin: center;
+}
+
+.title-art .stage3d {
+  position: absolute;
+  inset: 0;
+  opacity: 1;
+}
+
+.title-art canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.title-art-fallback {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(70% 58% at 50% 38%, rgba(124, 90, 63, 0.42), transparent 64%),
+    linear-gradient(180deg, #2f261f 0%, var(--desk-brown) 42%, #20150e 100%);
 }
 
 /* The scrim that makes the menu legible over the room. Darkest down the centre column where
@@ -3627,8 +3593,9 @@ button {
   z-index: 1;
   pointer-events: none;
   background:
-    radial-gradient(60% 75% at 50% 52%, rgba(16, 19, 23, 0.9) 0%, rgba(16, 19, 23, 0.72) 45%, rgba(16, 19, 23, 0.25) 80%, transparent 100%),
-    linear-gradient(180deg, rgba(16, 19, 23, 0.55) 0%, transparent 22%, transparent 74%, rgba(16, 19, 23, 0.7) 100%);
+    radial-gradient(58% 70% at 50% 49%, rgba(54, 35, 22, 0.72) 0%, rgba(42, 29, 20, 0.6) 46%, rgba(42, 29, 20, 0.22) 78%, transparent 100%),
+    linear-gradient(180deg, rgba(36, 24, 17, 0.72) 0%, rgba(36, 24, 17, 0.24) 26%, rgba(36, 24, 17, 0.18) 68%, rgba(36, 24, 17, 0.82) 100%),
+    linear-gradient(90deg, rgba(106, 81, 61, 0.34), transparent 34%, transparent 66%, rgba(106, 81, 61, 0.32));
 }
 
 .title-content {
@@ -3639,6 +3606,8 @@ button {
   align-items: center;
   gap: 8px;
   width: min(420px, 100%);
+  color: var(--paper-3);
+  text-shadow: 0 2px 12px rgba(16, 8, 2, 0.62);
 }
 
 /* The wordmark sits above the illustration's reserved negative space (§2.6). Display level,
@@ -3653,7 +3622,7 @@ button {
   font-size: 0.78rem;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--ink-mid);
+  color: var(--key-dim);
 }
 
 .wordmark h1 {
@@ -3662,7 +3631,7 @@ button {
   font-weight: 800;
   letter-spacing: 0.12em;
   line-height: 1.05;
-  color: var(--ink);
+  color: var(--paper-3);
 }
 
 .wordmark-sub {
@@ -3670,7 +3639,7 @@ button {
   font-family: var(--doc);
   font-size: 0.95rem;
   letter-spacing: 0.08em;
-  color: var(--court-blue);
+  color: var(--timeline-yellow);
 }
 
 .menu {
@@ -3689,16 +3658,26 @@ button {
   min-height: 52px;
   font-size: 1.05rem;
   backdrop-filter: blur(3px);
+  background: rgba(255, 248, 232, 0.92);
+  border-color: rgba(223, 210, 184, 0.58);
+  color: var(--ink);
   box-shadow:
-    inset 0 1px 0 rgba(223, 228, 234, 0.08),
-    0 6px 18px rgba(0, 0, 0, 0.55);
+    inset 0 1px 0 rgba(255, 253, 246, 0.5),
+    0 8px 22px rgba(20, 10, 4, 0.48);
 }
 
 .menu-btn.btn--primary {
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+  background: var(--interactive);
+  border-color: var(--interactive);
+  color: var(--on-accent);
+  box-shadow: 0 8px 24px rgba(20, 10, 4, 0.52);
 }
 .menu-btn.btn--ghost {
   min-height: 44px;
+  background: transparent;
+  color: var(--paper-3);
+  text-decoration-color: var(--key-dim);
+  box-shadow: none;
 }
 /* The "new session" link is a housekeeping action, not part of the main choice — kept quiet and
    small so it never competes with "Take your seat". */
@@ -3719,20 +3698,33 @@ button {
   margin: 16px auto 0;
   font-size: 0.92rem;
   line-height: 1.45;
-  color: var(--ink-mid);
+  color: var(--paper-shadow);
 }
 
 /* Sheet screens — credits, briefing. A single system-level card on the darker paper value. */
 .sheet {
   width: min(520px, 100%);
-  background: var(--paper-shadow);
-  border: 1px solid var(--edge);
-  border-radius: var(--r-card);
-  padding: 32px;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 27px, rgba(124, 96, 58, 0.08) 27px 28px),
+    linear-gradient(180deg, rgba(255, 253, 246, 0.76), rgba(244, 236, 217, 0.95)),
+    var(--paper);
+  border: 1px solid var(--edge-lit);
+  border-radius: 8px;
+  padding: clamp(22px, 3vw, 32px);
+  box-shadow:
+    0 10px 22px rgba(46, 25, 9, 0.22),
+    0 3px 0 rgba(89, 58, 30, 0.16);
 }
 
 .sheet--wide {
   width: min(680px, 100%);
+}
+
+.sheet--research {
+  width: min(780px, 100%);
+  max-height: calc(100dvh - clamp(28px, 6vw, 72px));
+  overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .sheet-head {
@@ -3740,6 +3732,8 @@ button {
   align-items: center;
   gap: 16px;
   margin-bottom: 24px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--edge);
 }
 
 .sheet-head h2 {
@@ -4938,7 +4932,6 @@ button {
 
 .scene--onboard,
 .scene--control {
-  max-width: 46rem;
   margin: 0 auto;
 }
 
@@ -4946,15 +4939,27 @@ button {
   animation: rise 260ms var(--ease);
 }
 
+.scene--onboard .prompt,
+.scene--control .prompt {
+  max-width: none;
+  margin-bottom: 14px;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
 .onboard-consent,
 .control-instruction {
-  padding: 16px 18px;
+  padding: 16px 18px 16px 20px;
   margin: 10px 0 18px;
-  background: var(--paper-2);
-  border: 1px solid var(--edge);
-  border-left: 3px solid var(--key-dim);
-  border-radius: var(--r-sm);
+  background:
+    repeating-linear-gradient(0deg, transparent 0 24px, rgba(139, 111, 70, 0.09) 24px 25px),
+    linear-gradient(180deg, rgba(255, 250, 236, 0.86), rgba(231, 217, 191, 0.36)),
+    var(--paper-3);
+  border: 1px solid var(--edge-lit);
+  border-left: 6px solid var(--court-blue);
+  border-radius: 0;
   color: var(--ink-mid);
+  box-shadow: 0 3px 0 rgba(89, 58, 30, 0.14);
 }
 
 .onboard-consent p,
@@ -4970,7 +4975,9 @@ button {
   display: flex;
   gap: 10px;
   align-items: flex-start;
-  padding: 12px 0;
+  padding: 12px 14px;
+  background: rgba(255, 248, 232, 0.62);
+  border: 1px solid var(--edge);
   color: var(--ink);
   cursor: pointer;
 }
@@ -4980,15 +4987,18 @@ button {
 }
 
 .onboard-field {
-  margin: 0 0 18px;
-  padding: 0;
-  border: 0;
+  margin: 0 0 16px;
+  padding: 14px;
+  border: 1px solid var(--edge);
+  background: rgba(255, 248, 232, 0.54);
 }
 .onboard-field legend {
-  padding: 0;
+  padding: 0 4px;
   margin-bottom: 8px;
   font-family: var(--doc, inherit);
-  font-size: 0.9rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--stone);
 }
 
@@ -5003,23 +5013,29 @@ button {
   gap: 7px;
   align-items: center;
   padding: 8px 13px;
-  background: var(--paper-2);
-  border: 1px solid var(--edge);
-  border-radius: var(--r-sm);
+  background: var(--paper-3);
+  border: 1px solid var(--edge-lit);
+  border-radius: 0;
   color: var(--ink-mid);
   cursor: pointer;
+  box-shadow: 0 2px 0 rgba(89, 58, 30, 0.12);
   transition: border-color var(--t-state, 160ms) var(--ease),
-    color var(--t-state, 160ms) var(--ease);
+    color var(--t-state, 160ms) var(--ease),
+    transform var(--t-state, 160ms) var(--ease);
 }
 .onboard-opt:hover {
-  border-color: var(--edge-lit);
+  border-color: var(--hover);
   color: var(--ink);
+  transform: translateY(-1px);
 }
 .onboard-opt input {
   accent-color: var(--interactive);
 }
 .onboard-opt--on {
   border-color: var(--interactive);
+  background:
+    linear-gradient(90deg, rgba(216, 169, 40, 0.2), transparent 72%),
+    var(--paper-3);
   color: var(--ink);
 }
 
@@ -5033,6 +5049,8 @@ button {
   list-style: none;
   padding: 0;
   margin: 0 0 8px;
+  display: grid;
+  gap: 8px;
 }
 .onboard-scale-row {
   display: flex;
@@ -5040,8 +5058,9 @@ button {
   gap: 10px 16px;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--edge);
+  padding: 14px;
+  border: 1px solid var(--edge);
+  background: rgba(255, 248, 232, 0.58);
 }
 .onboard-scale-text {
   flex: 1 1 18rem;
@@ -5058,12 +5077,13 @@ button {
   align-items: center;
   min-width: 2.2rem;
   padding: 6px 0;
-  background: var(--paper-2);
-  border: 1px solid var(--edge);
-  border-radius: var(--r-sm);
+  background: var(--paper-3);
+  border: 1px solid var(--edge-lit);
+  border-radius: 0;
   color: var(--stone);
   font-size: 0.82rem;
   cursor: pointer;
+  box-shadow: 0 2px 0 rgba(89, 58, 30, 0.12);
 }
 .onboard-likert-dot input {
   position: absolute;
@@ -5073,34 +5093,51 @@ button {
 }
 .onboard-likert-dot--on {
   border-color: var(--interactive);
+  background:
+    linear-gradient(180deg, rgba(216, 169, 40, 0.2), transparent 76%),
+    var(--paper-3);
   color: var(--ink);
 }
 
 /* Static control reader */
 .control-head {
-  margin: 20px 0 8px;
+  margin: 22px 0 8px;
   font-size: 0.78rem;
+  font-family: var(--doc);
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--stone);
+  color: var(--ink);
 }
 .control-para {
   color: var(--ink);
 }
 .control-list {
+  list-style: none;
   margin: 0;
-  padding-left: 18px;
-  color: var(--ink-mid);
+  padding: 0;
+  display: grid;
+  gap: 8px;
 }
 .control-list li {
-  margin-bottom: 8px;
+  margin: 0;
+  padding: 11px 13px;
+  background: var(--paper-3);
+  border: 1px solid var(--edge-lit);
+  border-left: 6px solid var(--timeline-yellow);
+  box-shadow: 0 2px 0 rgba(89, 58, 30, 0.12);
+  color: var(--ink-mid);
+}
+.control-list strong {
+  color: var(--ink);
 }
 .control-rationale {
   width: 100%;
   padding: 12px 14px;
-  background: var(--paper-2);
-  border: 1px solid var(--edge);
-  border-radius: var(--r-sm);
+  background:
+    repeating-linear-gradient(0deg, transparent 0 24px, rgba(139, 111, 70, 0.09) 24px 25px),
+    var(--paper-3);
+  border: 1px solid var(--edge-lit);
+  border-radius: 0;
   color: var(--ink);
   font: inherit;
   resize: vertical;

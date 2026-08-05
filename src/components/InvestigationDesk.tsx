@@ -6,6 +6,7 @@ import type {
   EvidenceItem,
   GameplayConnectionPair,
   GameplayConnectionTask,
+  GameplayFlagTask,
   GameplayScriptScene,
   Statement,
 } from "../types/case";
@@ -323,7 +324,6 @@ export function InvestigationDesk() {
   const [scriptIndex, setScriptIndex] = useState(0);
   const [placed, setPlaced] = useState<PlacedPiece[]>([]);
   const [flags, setFlags] = useState<FlagRecord[]>([]);
-  const [isFlagMode, setIsFlagMode] = useState(false);
   const [stringStartId, setStringStartId] = useState<string | null>(null);
   const [stringConnections, setStringConnections] = useState<StringConnection[]>([]);
   const [sourceDragPreview, setSourceDragPreview] = useState<SourceDragPreview | null>(null);
@@ -472,7 +472,6 @@ export function InvestigationDesk() {
 
   useEffect(() => {
     setStringStartId(null);
-    setIsFlagMode(false);
     setSourceDragPreview(null);
     setStringPreview(null);
     setVisibleCount(1);
@@ -491,11 +490,24 @@ export function InvestigationDesk() {
     };
   }, []);
 
-  function toggleFlag(target: string, detail: string) {
+  function setReviewFlag(message: ChatMessage, task: GameplayFlagTask) {
     setFlags((current) => {
-      const existing = current.find((flag) => flag.target === target && flag.detail === detail);
-      if (existing) return current.filter((flag) => flag.id !== existing.id);
-      return [...current, { id: `flag_${current.length + 1}`, target, detail }];
+      const requiredFlagExists = current.some((flag) => flag.target === task.target && flag.detail === task.flag);
+      const lineFlagExists = current.some((flag) => flag.target === `${message.speaker} line` && flag.detail === message.text);
+      const additions: FlagRecord[] = [];
+
+      if (!requiredFlagExists) {
+        additions.push({ id: `flag_${current.length + additions.length + 1}`, target: task.target, detail: task.flag });
+      }
+      if (!lineFlagExists) {
+        additions.push({
+          id: `flag_${current.length + additions.length + 1}`,
+          target: `${message.speaker} line`,
+          detail: message.text,
+        });
+      }
+
+      return additions.length ? [...current, ...additions] : current;
     });
   }
 
@@ -527,7 +539,6 @@ export function InvestigationDesk() {
     );
     setFlags((current) => current.filter((flag) => usefulFlagTargets.has(flag.target)));
     setStringStartId(null);
-    setIsFlagMode(false);
     setSourceDragPreview(null);
     setStringPreview(null);
     setExpandedPieceIds((current) => {
@@ -1075,13 +1086,9 @@ export function InvestigationDesk() {
                 "chat-line",
                 `chat-line--${speakerSides.get(message.speakerId) ?? "left"}`,
                 index === visibleChat.length - 1 ? "chat-line--current" : "",
-                isFlagMode ? "chat-line--flagging" : "",
                 isFlagged(`${message.speaker} line`, message.text) ? "chat-line--flagged" : "",
               ].filter(Boolean).join(" ")}
               key={message.id}
-              onClick={() => {
-                if (isFlagMode) toggleFlag(`${message.speaker} line`, message.text);
-              }}
             >
               <div className="chat-avatar" aria-hidden="true">{initials(message.speaker)}</div>
               <div className="chat-copy">
@@ -1093,19 +1100,6 @@ export function InvestigationDesk() {
                   <p>{message.text}</p>
                   <span>{message.time ?? "court record"}</span>
                 </div>
-                {message.requiresReview && message.reviewAnswer === "flag" && flagTask && message.text.includes(flagTask.target) ? (
-                  <button
-                    className="flag-suggestion"
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      toggleFlag(flagTask.target, flagTask.flag);
-                      setResolvedMessageIds((current) => new Set(current).add(message.id));
-                    }}
-                  >
-                    {flagTask.flag}
-                  </button>
-                ) : null}
                 {message.id === currentMessage?.id && currentMessageRequiresReview && !currentMessageIsActionBoard ? (
                   <div className="line-review-actions" aria-label="Resolve dialogue line">
                     {currentMessageIsClearReview ? (
@@ -1129,7 +1123,7 @@ export function InvestigationDesk() {
                         onClick={(event) => {
                           event.stopPropagation();
                           if (!flagTask) return;
-                          toggleFlag(flagTask.target, flagTask.flag);
+                          setReviewFlag(message, flagTask);
                           resolveCurrentMessage();
                         }}
                       >
@@ -1321,18 +1315,6 @@ export function InvestigationDesk() {
             ) : null}
           </article>
         ))}
-        <div className="workspace-flag-dock">
-          <button
-            className="workspace-flag-button"
-            type="button"
-            aria-pressed={isFlagMode}
-            aria-label={isFlagMode ? "Stop flagging messages" : "Flag messages"}
-            onClick={() => setIsFlagMode((active) => !active)}
-          >
-            !
-            {flags.length ? <span>{flags.length}</span> : null}
-          </button>
-        </div>
       </section>
       {sourceDragPreview ? (
         <div

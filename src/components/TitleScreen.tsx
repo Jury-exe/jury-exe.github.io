@@ -1,5 +1,7 @@
+import { useMemo } from "react";
 import type { CaseFile } from "../types/case";
-import { CourtroomHero } from "./art/CourtroomHero";
+import { SceneStage3D } from "./art/SceneStage3D";
+import { placeCourtroom } from "./art/seating";
 
 /**
  * The title screen. The courtroom illustration carries the mood (composed uncertainty, §1.2);
@@ -22,11 +24,15 @@ export function TitleScreen({
    *  sanctioned way back to the consent form and demographics survey. */
   onNewSession?: () => void;
 }) {
+  const people = useMemo(() => placeCourtroom(caseFile, null), [caseFile]);
+
   return (
     <main className="title fade-in">
       {/* The room fills the viewport and bleeds off every edge. The menu is IN the room, not
           stacked underneath a picture of one. */}
-      <CourtroomHero className="title-art" />
+      <div className="title-art title-art--3d">
+        <SceneStage3D kind="courtroom" sceneId="title_courtroom" people={people} activeSpeakerId={null} />
+      </div>
       <div className="title-scrim" aria-hidden="true" />
 
       <div className="title-content">

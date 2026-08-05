@@ -37,96 +37,104 @@ export function StaticControl({ caseFile, onDone }: { caseFile: CaseFile; onDone
 
   if (submitted) {
     return (
-      <section className="scene scene--control">
-        <header className="scene-head">
-          <h2>Recorded</h2>
-          <p className="scene-phase">Control condition · {caseFile.title}</p>
-        </header>
-        <p className="prompt">Thank you. Your verdict and reasoning have been recorded.</p>
-        <div className="actions actions--sticky">
-          <button type="button" className="btn btn--primary" onClick={onDone}>
-            Continue
-          </button>
-        </div>
-      </section>
+      <main className="sheet-screen sheet-screen--caseboard fade-in">
+        <section className="sheet sheet--research scene--control">
+          <header className="sheet-head">
+            <div>
+              <h2>Recorded</h2>
+              <p className="sheet-phase">Control condition · {caseFile.title}</p>
+            </div>
+          </header>
+          <p className="prompt">Thank you. Your verdict and reasoning have been recorded.</p>
+          <div className="actions actions--sticky">
+            <button type="button" className="btn btn--primary" onClick={onDone}>
+              Continue
+            </button>
+          </div>
+        </section>
+      </main>
     );
   }
 
   return (
-    <section className="scene scene--control">
-      <header className="scene-head">
-        <h2>{caseFile.title}</h2>
-        <p className="scene-phase">Case file · {caseFile.charge}</p>
-      </header>
+    <main className="sheet-screen sheet-screen--caseboard fade-in">
+      <section className="sheet sheet--research scene--control">
+        <header className="sheet-head">
+          <div>
+            <h2>{caseFile.title}</h2>
+            <p className="sheet-phase">Case file · {caseFile.charge}</p>
+          </div>
+        </header>
 
-      <p className="prompt">The case</p>
-      <p className="control-para">{caseFile.synopsis}</p>
+        <p className="prompt">The case</p>
+        <p className="control-para">{caseFile.synopsis}</p>
 
-      <h3 className="control-head">Timeline</h3>
-      <ul className="control-list">
-        {caseFile.timeline.map((t) => (
-          <li key={t.id}>
-            <strong>{t.time}</strong> — {t.text}
-          </li>
-        ))}
-      </ul>
+        <h3 className="control-head">Timeline</h3>
+        <ul className="control-list">
+          {caseFile.timeline.map((t) => (
+            <li key={t.id}>
+              <strong>{t.time}</strong> — {t.text}
+            </li>
+          ))}
+        </ul>
 
-      <h3 className="control-head">Witnesses</h3>
-      <ul className="control-list">
-        {caseFile.witnesses.map((w) => (
-          <li key={w.id}>
-            <strong>{w.name}</strong> ({w.role}). {w.bio}
-          </li>
-        ))}
-      </ul>
+        <h3 className="control-head">Witnesses</h3>
+        <ul className="control-list">
+          {caseFile.witnesses.map((w) => (
+            <li key={w.id}>
+              <strong>{w.name}</strong> ({w.role}). {w.bio}
+            </li>
+          ))}
+        </ul>
 
-      <h3 className="control-head">Exhibits</h3>
-      <ul className="control-list">
-        {caseFile.evidence.map((e) => (
-          <li key={e.id}>
-            <strong>{e.name}</strong> — {e.summary}
-          </li>
-        ))}
-      </ul>
+        <h3 className="control-head">Exhibits</h3>
+        <ul className="control-list">
+          {caseFile.evidence.map((e) => (
+            <li key={e.id}>
+              <strong>{e.name}</strong> — {e.summary}
+            </li>
+          ))}
+        </ul>
 
-      <h3 className="control-head">The judge's instruction</h3>
-      <div className="control-instruction">
-        {REASONABLE_DOUBT_INSTRUCTION.map((line, i) => (
-          <p key={i}>{line}</p>
-        ))}
-      </div>
+        <h3 className="control-head">The judge's instruction</h3>
+        <div className="control-instruction">
+          {REASONABLE_DOUBT_INSTRUCTION.map((line, i) => (
+            <p key={i}>{line}</p>
+          ))}
+        </div>
 
-      <h3 className="control-head">Your verdict</h3>
-      <div className="onboard-opts">
-        <label className={`onboard-opt ${verdict === "not_guilty" ? "onboard-opt--on" : ""}`}>
-          <input type="radio" name="verdict" checked={verdict === "not_guilty"} onChange={() => setVerdict("not_guilty")} />
-          Not guilty
-        </label>
-        <label className={`onboard-opt ${verdict === "guilty" ? "onboard-opt--on" : ""}`}>
-          <input type="radio" name="verdict" checked={verdict === "guilty"} onChange={() => setVerdict("guilty")} />
-          Guilty
-        </label>
-      </div>
+        <h3 className="control-head">Your verdict</h3>
+        <div className="onboard-opts">
+          <label className={`onboard-opt ${verdict === "not_guilty" ? "onboard-opt--on" : ""}`}>
+            <input type="radio" name="verdict" checked={verdict === "not_guilty"} onChange={() => setVerdict("not_guilty")} />
+            Not guilty
+          </label>
+          <label className={`onboard-opt ${verdict === "guilty" ? "onboard-opt--on" : ""}`}>
+            <input type="radio" name="verdict" checked={verdict === "guilty"} onChange={() => setVerdict("guilty")} />
+            Guilty
+          </label>
+        </div>
 
-      <h3 className="control-head">Your reasoning</h3>
-      <textarea
-        className="control-rationale"
-        rows={5}
-        placeholder="In a sentence or two, explain the reasoning behind your verdict."
-        value={rationale}
-        onChange={(e) => setRationale(e.target.value)}
-      />
+        <h3 className="control-head">Your reasoning</h3>
+        <textarea
+          className="control-rationale"
+          rows={5}
+          placeholder="In a sentence or two, explain the reasoning behind your verdict."
+          value={rationale}
+          onChange={(e) => setRationale(e.target.value)}
+        />
 
-      <div className="actions actions--sticky">
-        <button
-          type="button"
-          className="btn btn--primary"
-          disabled={!verdict || rationale.trim().length === 0}
-          onClick={submit}
-        >
-          Submit verdict
-        </button>
-      </div>
-    </section>
+        <div className="actions actions--sticky">
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={!verdict || rationale.trim().length === 0}
+            onClick={submit}
+          >
+            Submit verdict
+          </button>
+        </div>
+      </section>
+    </main>
   );
 }
