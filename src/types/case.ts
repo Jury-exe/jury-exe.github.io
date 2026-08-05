@@ -18,6 +18,7 @@ export interface CaseFile {
   witnessQuestions?: WitnessQuestion[];
   theorySeeds?: CaseTheorySeed[];
   deliberationArguments?: DeliberationArgument[];
+  gameplayScript?: GameplayScriptScene[];
   scenes: Scene[];
   startSceneId: string;
   truth: CaseTruth;
@@ -164,6 +165,52 @@ export interface TimelineEntry {
   source: "prosecution" | "defense" | "record" | "disputed";
 }
 
+export interface GameplayTimelinePiece {
+  id: string;
+  label: string;
+  time?: string;
+  lane: "confirmed" | "uncertain" | "discard";
+  detail?: string;
+}
+
+export interface GameplayConnectionPair {
+  from: string;
+  to: string;
+}
+
+export interface GameplayConnectionTask extends GameplayConnectionPair {
+  relationship: string;
+  limit?: string;
+}
+
+export interface GameplayFlagTask {
+  target: string;
+  flag: string;
+  detail: string;
+}
+
+export interface GameplayTimelineOrderTask {
+  ids: string[];
+}
+
+export interface GameplayScriptScene {
+  id: string;
+  title: string;
+  phase: string;
+  witnessId?: string;
+  lines: DialogueLine[];
+  requiredEvidenceIds: string[];
+  optionalEvidenceIds?: string[];
+  timelinePieces?: GameplayTimelinePiece[];
+  flagTask?: GameplayFlagTask;
+  timelineOrderTask?: GameplayTimelineOrderTask;
+  connectionTask?: GameplayConnectionTask;
+  connectionTasks?: GameplayConnectionTask[];
+  puzzle?: string;
+  deduction: string;
+  unlockedQuestion?: string;
+}
+
 export interface Testimony {
   id: string;
   witnessId: string;
@@ -231,6 +278,12 @@ export interface DialogueLine {
   text: string;
   /** Renders as stage direction rather than speech. */
   action?: boolean;
+  requiresReview?: boolean;
+  reviewAnswer?: "clear" | "flag";
+  revealsPieceIds?: string[];
+  requiresPlacedPieceIds?: string[];
+  requiresTimelineOrderIds?: string[];
+  requiresConnectionPairs?: GameplayConnectionPair[];
 }
 
 /**
