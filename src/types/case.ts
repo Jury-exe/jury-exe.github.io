@@ -188,10 +188,13 @@ export interface GameplayConnectionTask {
   limit?: string;
 }
 
-export interface GameplayClaimCard {
-  id: string;
-  text: string;
-  category: "agreed" | "disputed" | "conclusion";
+export interface GameplayConnectionPair {
+  from: string;
+  to: string;
+}
+
+export interface GameplayTimelineOrderTask {
+  ids: string[];
 }
 
 export interface GameplayScriptScene {
@@ -203,9 +206,10 @@ export interface GameplayScriptScene {
   requiredEvidenceIds: string[];
   optionalEvidenceIds?: string[];
   timelinePieces?: GameplayTimelinePiece[];
+  timelineOrderTask?: GameplayTimelineOrderTask;
   flagTask?: GameplayFlagTask;
   connectionTask?: GameplayConnectionTask;
-  claimCards?: GameplayClaimCard[];
+  connectionTasks?: GameplayConnectionTask[];
   puzzle?: string;
   deduction: string;
   unlockedQuestion?: string;
@@ -285,8 +289,20 @@ export interface DialogueLine {
   /** A cast id, or omitted for stage direction / narration. */
   speakerId?: string;
   text: string;
+  /** Source ids for desk pieces introduced alongside this line. */
+  revealsPieceIds?: string[];
+  /** Source ids that must be placed before this line can advance. */
+  requiresPlacedPieceIds?: string[];
+  /** Timeline source ids that must be stacked in order before this line can advance. */
+  requiresTimelineOrderIds?: string[];
+  /** Source id pairs that must be joined with red string before this line can advance. */
+  requiresConnectionPairs?: GameplayConnectionPair[];
   /** Renders as stage direction rather than speech. */
   action?: boolean;
+  /** Pauses on this line and asks the player to judge whether it should be flagged. */
+  requiresReview?: boolean;
+  /** The expected resolution when this line pauses for review. */
+  reviewAnswer?: "clear" | "flag";
 }
 
 /**

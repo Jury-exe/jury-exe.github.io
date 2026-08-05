@@ -1,13 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { flushSync } from "react-dom";
-import type { DialogueLine, EvidenceItem, GameplayScriptScene, Statement } from "../types/case";
+import type {
+  DialogueLine,
+  EvidenceItem,
+  GameplayConnectionPair,
+  GameplayConnectionTask,
+  GameplayScriptScene,
+  Statement,
+} from "../types/case";
+import { MAX_GAMEPLAY_SCENES } from "../config";
 import { useGame } from "../store/GameContext";
 import { SceneStage3D } from "./art/SceneStage3D";
 import { placeCourtroom } from "./art/seating";
 import { EvidenceTypeIcon } from "./Icon";
 
-type PieceKind = "dialogue" | "evidence" | "timeline";
+type PieceKind = "evidence" | "timeline";
 
 interface DeskPiece {
   id: string;
@@ -17,6 +25,8 @@ interface DeskPiece {
   text: string;
   description?: string;
   evidenceType?: EvidenceItem["type"];
+  evidenceTags?: string[];
+  reliability?: number;
   speaker?: string;
   time?: string;
   large?: boolean;
@@ -49,12 +59,18 @@ interface ChatMessage {
   time?: string;
   text: string;
   pieces: DeskPiece[];
+  requiresReview?: boolean;
+  reviewAnswer?: DialogueLine["reviewAnswer"];
+  requiresPlacedPieceIds?: string[];
+  requiresTimelineOrderIds?: string[];
+  requiresConnectionPairs?: GameplayConnectionPair[];
 }
 
 const timePattern = /\b(?:\d{1,2}:\d{2}(?:\s?[AP]M)?|~\d{1,2}:\d{2}|\d{1,2}:\d{2}[\u2013-]\d{1,2}:\d{2})\b/;
 const WORKSPACE_MARGIN = 28;
 const TIMELINE_START: Point = { x: 288, y: 14 };
 const TIMELINE_PIECE_SIZE: Size = { width: 190, height: 70 };
+const EVIDENCE_PIECE_SIZE: Size = { width: 300, height: 62 };
 const SNAP_DISTANCE = 30;
 const JIGSAW_CONNECTOR_DEPTH = 12;
 const MAX_EVIDENCE_PIECES_PER_SCENE = 6;
@@ -80,6 +96,8 @@ interface WorkspaceMetrics {
 interface DragState extends Size {
   id: string;
   kind: PieceKind;
+  pointerId: number;
+  captureTarget: HTMLElement;
   offsetX: number;
   offsetY: number;
   origin: Point;
@@ -91,6 +109,7 @@ interface DragState extends Size {
 interface SourceDragState {
   piece: DeskPiece;
   pointerId: number;
+  captureTarget: HTMLElement;
   startClient: Point;
   currentClient: Point;
   active: boolean;
@@ -101,6 +120,17 @@ interface SourceDragPreview {
   x: number;
   y: number;
   canDrop: boolean;
+}
+
+interface StringDragState {
+  fromId: string;
+  pointerId: number;
+  captureTarget: HTMLElement;
+}
+
+interface StringPreview {
+  fromId: string;
+  to: Point;
 }
 
 function firstTime(...texts: Array<string | undefined>): string | undefined {
@@ -117,6 +147,7 @@ function clamp(value: number, min: number, max: number): number {
 
 function fallbackPieceSize(piece: DeskPiece): Size {
   if (piece.kind === "timeline") return TIMELINE_PIECE_SIZE;
+  if (piece.kind === "evidence") return EVIDENCE_PIECE_SIZE;
   return { width: 190, height: 70 };
 }
 
@@ -160,6 +191,72 @@ function clampPieceToWorkspace(metrics: WorkspaceMetrics, point: Point, size: Si
   };
 }
 
+function piecesIntersect(a: Point, aSize: Size, b: Point, bSize: Size): boolean {
+  return a.x < b.x + bSize.width && a.x + aSize.width > b.x && a.y < b.y + bSize.height && a.y + aSize.height > b.y;
+}
+
+function intersectsPlacedPieces(point: Point, size: Size, pieces: PlacedPiece[]): boolean {
+  return pieces.some((piece) => piecesIntersect(point, size, piece, fallbackPieceSize(piece)));
+}
+
+function firstOpenTimelinePoint(pieces: PlacedPiece[], metrics?: WorkspaceMetrics): Point {
+  const size = TIMELINE_PIECE_SIZE;
+  const gap = 18;
+  const workspaceMetrics = metrics ?? fallbackWorkspaceMetrics();
+  const start = clampPieceToWorkspace(workspaceMetrics, TIMELINE_START, size);
+  const maxX = Math.max(start.x, workspaceMetrics.width - size.width - WORKSPACE_MARGIN);
+  const maxY = Math.max(start.y, workspaceMetrics.height - size.height - WORKSPACE_MARGIN);
+
+  for (let y = start.y; y <= maxY; y += size.height + gap) {
+    for (let x = start.x; x <= maxX; x += size.width + gap) {
+      const point = clampPieceToWorkspace(workspaceMetrics, { x, y }, size);
+      if (!intersectsPlacedPieces(point, size, pieces)) return point;
+    }
+  }
+
+  return start;
+}
+
+function fallbackWorkspaceMetrics(): WorkspaceMetrics {
+  return {
+    rect: new DOMRect(),
+    scaleX: 1,
+    scaleY: 1,
+    width: 1280,
+    height: 720,
+  };
+}
+
+function bindWindowDragListeners(
+  pointerId: number,
+  onMove: (event: PointerEvent) => void,
+  onFinish: (event: PointerEvent) => void,
+  onCancel = onFinish,
+): () => void {
+  const move = (event: PointerEvent) => {
+    if (event.pointerId !== pointerId) return;
+    onMove(event);
+  };
+  const finish = (event: PointerEvent) => {
+    if (event.pointerId !== pointerId) return;
+    onFinish(event);
+  };
+  const cancel = (event: PointerEvent) => {
+    if (event.pointerId !== pointerId) return;
+    onCancel(event);
+  };
+
+  window.addEventListener("pointermove", move, { passive: true });
+  window.addEventListener("pointerup", finish);
+  window.addEventListener("pointercancel", cancel);
+
+  return () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", finish);
+    window.removeEventListener("pointercancel", cancel);
+  };
+}
+
 function joinPitch(size: Size): number {
   return size.height - JIGSAW_CONNECTOR_DEPTH;
 }
@@ -195,26 +292,55 @@ function connectedTimelineIds(rootId: string, pieces: PlacedPiece[]): Set<string
   return connected;
 }
 
+function hasOrderedTimelineStack(sourceIds: string[], pieces: PlacedPiece[]): boolean {
+  if (sourceIds.length < 2) return true;
+  const orderedPieces = sourceIds
+    .map((sourceId) => pieces.find((piece) => piece.kind === "timeline" && piece.sourceId === sourceId))
+    .filter((piece): piece is PlacedPiece => Boolean(piece));
+  if (orderedPieces.length !== sourceIds.length) return false;
+
+  return orderedPieces.every((piece, index) => index === 0 || isTimelineChild(orderedPieces[index - 1], piece));
+}
+
+function hasConnection(pair: GameplayConnectionPair, pieces: PlacedPiece[], connections: StringConnection[]): boolean {
+  return connections.some((connection) => {
+    const from = pieces.find((piece) => piece.id === connection.fromId)?.sourceId;
+    const to = pieces.find((piece) => piece.id === connection.toId)?.sourceId;
+    return (from === pair.from && to === pair.to) || (from === pair.to && to === pair.from);
+  });
+}
+
+function connectionTasksForScene(scene: GameplayScriptScene): GameplayConnectionTask[] {
+  return [...(scene.connectionTask ? [scene.connectionTask] : []), ...(scene.connectionTasks ?? [])];
+}
+
 export function InvestigationDesk() {
   const { caseFile, state } = useGame();
-  const scriptScenes = caseFile.gameplayScript ?? [];
+  const scriptScenes = useMemo(
+    () => (caseFile.gameplayScript ?? []).slice(0, MAX_GAMEPLAY_SCENES),
+    [caseFile.gameplayScript],
+  );
   const [scriptIndex, setScriptIndex] = useState(0);
   const [placed, setPlaced] = useState<PlacedPiece[]>([]);
   const [flags, setFlags] = useState<FlagRecord[]>([]);
   const [isFlagMode, setIsFlagMode] = useState(false);
-  const [isStringMode, setIsStringMode] = useState(false);
   const [stringStartId, setStringStartId] = useState<string | null>(null);
   const [stringConnections, setStringConnections] = useState<StringConnection[]>([]);
   const [sourceDragPreview, setSourceDragPreview] = useState<SourceDragPreview | null>(null);
+  const [stringPreview, setStringPreview] = useState<StringPreview | null>(null);
+  const [expandedPieceIds, setExpandedPieceIds] = useState<Set<string>>(() => new Set());
+  const [resolvedMessageIds, setResolvedMessageIds] = useState<Set<string>>(() => new Set());
   const workspaceRef = useRef<HTMLElement | null>(null);
   const chatLogRef = useRef<HTMLDivElement | null>(null);
   const pieceRefs = useRef(new Map<string, HTMLElement>());
   const stringLineRefs = useRef(new Map<string, SVGLineElement>());
   const dragState = useRef<DragState | null>(null);
   const sourceDragState = useRef<SourceDragState | null>(null);
+  const stringDragState = useRef<StringDragState | null>(null);
   const suppressSourceClick = useRef(false);
   const moveFrame = useRef<number | null>(null);
   const pendingMove = useRef<{ points: Array<{ id: string; point: Point }> } | null>(null);
+  const windowDragCleanup = useRef<(() => void) | null>(null);
   const [visibleCount, setVisibleCount] = useState(1);
 
   const witnessById = useMemo(
@@ -278,20 +404,79 @@ export function InvestigationDesk() {
 
   const placedIds = useMemo(() => new Set(placed.map((piece) => piece.id)), [placed]);
   const visibleChat = chat.slice(0, visibleCount);
+  const currentMessage = visibleChat.at(-1);
   const activeSpeakerId = visibleChat.at(-1)?.speakerId ?? null;
+  const speakerSides = useMemo(() => {
+    const sides = new Map<string, "left" | "right">();
+    chat.forEach((message) => {
+      if (sides.has(message.speakerId)) return;
+      sides.set(message.speakerId, sides.size % 2 === 0 ? "left" : "right");
+    });
+    return sides;
+  }, [chat]);
   const people = useMemo(() => placeCourtroom(caseFile, activeSpeakerId), [caseFile, activeSpeakerId]);
-  const canStepForward = visibleCount < chat.length;
-  const connectionRelationship = currentScript?.connectionTask?.relationship;
+  const connectionTasks = useMemo(() => (currentScript ? connectionTasksForScene(currentScript) : []), [currentScript]);
+  const connectionTask = connectionTasks[0];
+  const connectionRelationship = connectionTask?.relationship;
   const flagTask = currentScript?.flagTask;
+  const timelineOrderTask = currentScript?.timelineOrderTask;
+  const currentMessageHasFlag =
+    Boolean(
+      flagTask &&
+        currentMessage &&
+        currentMessage.reviewAnswer === "flag" &&
+        currentMessage.text.includes(flagTask.target),
+    );
+  const currentMessageIsClearReview = currentMessage?.reviewAnswer === "clear";
+  const currentMessageIsActionBoard = Boolean(currentScript && currentMessage?.id === `${currentScript.id}_actions`);
+  const currentMessageRequiresReview = Boolean(currentMessage?.requiresReview);
+  const requiredWorkspaceSourceIds = useMemo(
+    () => (currentScript ? requiredSourceIdsForScene(currentScript) : new Set<string>()),
+    [currentScript],
+  );
+  const placedSourceIds = useMemo(() => new Set(placed.map((piece) => piece.sourceId)), [placed]);
+  const hasRequiredWorkspacePieces = [...requiredWorkspaceSourceIds].every((id) => placedSourceIds.has(id));
+  const hasRequiredFlag = !flagTask || flags.some((flag) => flag.target === flagTask.target && flag.detail === flagTask.flag);
+  const hasRequiredConnection = connectionTasks.every((task) => hasConnection(task, placed, stringConnections));
+  const hasRequiredTimelineOrder = !timelineOrderTask || hasOrderedTimelineStack(timelineOrderTask.ids, placed);
+  const currentMessageTasksComplete =
+    (!currentMessage?.requiresPlacedPieceIds ||
+      currentMessage.requiresPlacedPieceIds.every((id) => placedSourceIds.has(id))) &&
+    (!currentMessage?.requiresTimelineOrderIds || hasOrderedTimelineStack(currentMessage.requiresTimelineOrderIds, placed)) &&
+    (!currentMessage?.requiresConnectionPairs ||
+      currentMessage.requiresConnectionPairs.every((pair) => hasConnection(pair, placed, stringConnections)));
+  const sceneTasksComplete =
+    hasRequiredWorkspacePieces &&
+    hasRequiredFlag &&
+    hasRequiredConnection &&
+    hasRequiredTimelineOrder;
+  const sceneComplete = Boolean(currentScript) && visibleCount >= chat.length && sceneTasksComplete;
+  const currentDialogueResolved = Boolean(
+    currentMessage &&
+      (!currentMessageRequiresReview || resolvedMessageIds.has(currentMessage.id) || currentMessageIsActionBoard) &&
+      currentMessageTasksComplete,
+  );
+  const canStepForward = visibleCount < chat.length && currentDialogueResolved;
+  const canAdvanceScene = Boolean(sceneComplete && scriptIndex < scriptScenes.length - 1);
+  const canContinueFromLastLine = Boolean(
+    !currentMessageIsActionBoard && visibleCount >= chat.length && canAdvanceScene && currentDialogueResolved,
+  );
+  const primaryAdvancesScene = currentMessageIsActionBoard || canContinueFromLastLine;
 
   useEffect(() => {
     setPlaced([]);
     setStringConnections([]);
+    setFlags([]);
+    setExpandedPieceIds(new Set());
+  }, [state.currentSceneId]);
+
+  useEffect(() => {
     setStringStartId(null);
-    setIsStringMode(false);
     setIsFlagMode(false);
     setSourceDragPreview(null);
+    setStringPreview(null);
     setVisibleCount(1);
+    setResolvedMessageIds(new Set());
   }, [scriptIndex, state.currentSceneId]);
 
   useEffect(() => {
@@ -301,6 +486,7 @@ export function InvestigationDesk() {
   useEffect(() => {
     return () => {
       if (moveFrame.current !== null) cancelAnimationFrame(moveFrame.current);
+      windowDragCleanup.current?.();
       clearDragTransforms();
     };
   }, []);
@@ -313,16 +499,72 @@ export function InvestigationDesk() {
     });
   }
 
+  function resolveCurrentMessage() {
+    const messageId = currentMessage?.id;
+    if (!messageId) return;
+    setResolvedMessageIds((current) => new Set(current).add(messageId));
+  }
+
+  function advanceScriptScene() {
+    if (!currentScript || !canAdvanceScene) return;
+
+    const usefulSourceIds = usefulSourceIdsFromScenes(scriptScenes.slice(scriptIndex + 1));
+    const usefulFlagTargets = new Set(
+      scriptScenes
+        .slice(scriptIndex + 1)
+        .map((scene) => scene.flagTask?.target)
+        .filter((target): target is string => Boolean(target)),
+    );
+
+    setPlaced((current) => current.filter((piece) => usefulSourceIds.has(piece.sourceId)));
+    setStringConnections((current) =>
+      current.filter((connection) => {
+        const remainingIds = new Set(
+          placed.filter((piece) => usefulSourceIds.has(piece.sourceId)).map((piece) => piece.id),
+        );
+        return remainingIds.has(connection.fromId) && remainingIds.has(connection.toId);
+      }),
+    );
+    setFlags((current) => current.filter((flag) => usefulFlagTargets.has(flag.target)));
+    setStringStartId(null);
+    setIsFlagMode(false);
+    setSourceDragPreview(null);
+    setStringPreview(null);
+    setExpandedPieceIds((current) => {
+      const remaining = new Set([...current].filter((id) => usefulSourceIds.has(id.replace(/^piece_/, ""))));
+      return remaining.size === current.size ? current : remaining;
+    });
+    setScriptIndex((index) => (index === scriptIndex ? index + 1 : index));
+  }
+
   function isFlagged(target: string, detail: string) {
     return flags.some((flag) => flag.target === target && flag.detail === detail);
+  }
+
+  function toggleExpandedPiece(id: string) {
+    setExpandedPieceIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
   }
 
   function placePiece(piece: DeskPiece) {
     setPlaced((current) => {
       if (current.some((item) => item.id === piece.id)) return current;
+      if (piece.kind === "timeline") {
+        const workspace = workspaceRef.current;
+        const metrics = workspace ? getWorkspaceMetrics(workspace) : undefined;
+        return [...current, { ...piece, ...firstOpenTimelinePoint(current, metrics) }];
+      }
+
       const evidenceCount = current.filter((item) => item.kind === "evidence").length;
-      const y = piece.kind === "timeline" ? TIMELINE_START.y : 28 + (evidenceCount % 5) * 88;
-      const x = piece.kind === "timeline" ? TIMELINE_START.x : 28 + Math.floor(evidenceCount / 5) * 206;
+      const y = 28 + (evidenceCount % 5) * 88;
+      const x = 28 + Math.floor(evidenceCount / 5) * 336;
       return [...current, { ...piece, x, y }];
     });
   }
@@ -341,21 +583,29 @@ export function InvestigationDesk() {
 
   function beginSourceDrag(event: ReactPointerEvent<HTMLButtonElement>, piece: DeskPiece) {
     if (event.button !== 0) return;
+    windowDragCleanup.current?.();
     sourceDragState.current = {
       piece,
       pointerId: event.pointerId,
+      captureTarget: event.currentTarget,
       startClient: { x: event.clientX, y: event.clientY },
       currentClient: { x: event.clientX, y: event.clientY },
       active: false,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
+    windowDragCleanup.current = bindWindowDragListeners(
+      event.pointerId,
+      (pointerEvent) => updateSourceDrag(pointerEvent.pointerId, pointerEvent.clientX, pointerEvent.clientY),
+      (pointerEvent) => finishSourceDrag(pointerEvent.pointerId, pointerEvent.clientX, pointerEvent.clientY),
+      (pointerEvent) => cancelSourceDragById(pointerEvent.pointerId),
+    );
   }
 
-  function moveSourceDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+  function updateSourceDrag(pointerId: number, clientX: number, clientY: number) {
     const drag = sourceDragState.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!drag || drag.pointerId !== pointerId) return;
 
-    const currentClient = { x: event.clientX, y: event.clientY };
+    const currentClient = { x: clientX, y: clientY };
     const distance = Math.hypot(currentClient.x - drag.startClient.x, currentClient.y - drag.startClient.y);
     if (!drag.active && distance < 5) return;
 
@@ -365,22 +615,26 @@ export function InvestigationDesk() {
     const rect = workspace?.getBoundingClientRect();
     const canDrop = Boolean(
       rect &&
-        event.clientX >= rect.left &&
-        event.clientX <= rect.right &&
-        event.clientY >= rect.top &&
-        event.clientY <= rect.bottom,
+        clientX >= rect.left &&
+        clientX <= rect.right &&
+        clientY >= rect.top &&
+        clientY <= rect.bottom,
     );
     setSourceDragPreview({
       piece: drag.piece,
-      x: event.clientX,
-      y: event.clientY,
+      x: clientX,
+      y: clientY,
       canDrop,
     });
   }
 
-  function endSourceDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+  function moveSourceDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    updateSourceDrag(event.pointerId, event.clientX, event.clientY);
+  }
+
+  function finishSourceDrag(pointerId: number, clientX: number, clientY: number) {
     const drag = sourceDragState.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!drag || drag.pointerId !== pointerId) return;
 
     if (drag.active) {
       const workspace = workspaceRef.current;
@@ -388,12 +642,12 @@ export function InvestigationDesk() {
         const metrics = getWorkspaceMetrics(workspace);
         const rect = metrics.rect;
         const canDrop =
-          event.clientX >= rect.left &&
-          event.clientX <= rect.right &&
-          event.clientY >= rect.top &&
-          event.clientY <= rect.bottom;
+          clientX >= rect.left &&
+          clientX <= rect.right &&
+          clientY >= rect.top &&
+          clientY <= rect.bottom;
         if (canDrop) {
-          placePieceAt(drag.piece, pointInWorkspace(metrics, event.clientX, event.clientY), metrics);
+          placePieceAt(drag.piece, pointInWorkspace(metrics, clientX, clientY), metrics);
         }
       }
       suppressSourceClick.current = true;
@@ -404,23 +658,35 @@ export function InvestigationDesk() {
 
     sourceDragState.current = null;
     setSourceDragPreview(null);
+    windowDragCleanup.current?.();
+    windowDragCleanup.current = null;
     try {
-      event.currentTarget.releasePointerCapture(event.pointerId);
+      drag.captureTarget.releasePointerCapture(pointerId);
+    } catch {
+      /* Pointer capture can already be gone after a cancel. */
+    }
+  }
+
+  function endSourceDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    finishSourceDrag(event.pointerId, event.clientX, event.clientY);
+  }
+
+  function cancelSourceDragById(pointerId: number) {
+    const drag = sourceDragState.current;
+    if (!drag || drag.pointerId !== pointerId) return;
+    sourceDragState.current = null;
+    setSourceDragPreview(null);
+    windowDragCleanup.current?.();
+    windowDragCleanup.current = null;
+    try {
+      drag.captureTarget.releasePointerCapture(pointerId);
     } catch {
       /* Pointer capture can already be gone after a cancel. */
     }
   }
 
   function cancelSourceDrag(event: ReactPointerEvent<HTMLButtonElement>) {
-    const drag = sourceDragState.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    sourceDragState.current = null;
-    setSourceDragPreview(null);
-    try {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    } catch {
-      /* Pointer capture can already be gone after a cancel. */
-    }
+    cancelSourceDragById(event.pointerId);
   }
 
   function registerPiece(id: string) {
@@ -465,6 +731,16 @@ export function InvestigationDesk() {
     const piece = placed.find((item) => item.id === pieceId);
     if (!piece) return null;
     const point = positionsById?.get(piece.id) ?? piece;
+    if (piece.kind === "evidence") {
+      const node = pieceRefs.current.get(piece.id);
+      const title = node?.querySelector("h3");
+      if (title instanceof HTMLElement) {
+        return {
+          x: point.x + title.offsetLeft + title.offsetWidth / 2,
+          y: point.y + title.offsetTop + title.offsetHeight / 2,
+        };
+      }
+    }
     const size = pieceSize(piece);
     return { x: point.x + size.width / 2, y: point.y + size.height / 2 };
   }
@@ -541,6 +817,7 @@ export function InvestigationDesk() {
     const workspace = workspaceRef.current;
     if (!workspace) return;
 
+    windowDragCleanup.current?.();
     event.currentTarget.setPointerCapture(event.pointerId);
     const workspaceMetrics = getWorkspaceMetrics(workspace);
     const pointer = pointInWorkspace(workspaceMetrics, event.clientX, event.clientY);
@@ -569,6 +846,8 @@ export function InvestigationDesk() {
     dragState.current = {
       id: piece.id,
       kind: piece.kind,
+      pointerId: event.pointerId,
+      captureTarget: event.currentTarget,
       width: size.width,
       height: size.height,
       origin: { x: piece.x, y: piece.y },
@@ -585,13 +864,18 @@ export function InvestigationDesk() {
       ...current.filter((item) => !groupIds.has(item.id)),
       ...current.filter((item) => groupIds.has(item.id)),
     ]);
+    windowDragCleanup.current = bindWindowDragListeners(
+      event.pointerId,
+      (pointerEvent) => updatePieceDrag(pointerEvent.pointerId, pointerEvent.clientX, pointerEvent.clientY),
+      (pointerEvent) => finishPieceDrag(pointerEvent.pointerId),
+    );
   }
 
-  function movePiece(event: ReactPointerEvent<HTMLElement>) {
+  function updatePieceDrag(pointerId: number, clientX: number, clientY: number) {
     const drag = dragState.current;
-    if (!drag) return;
+    if (!drag || drag.pointerId !== pointerId) return;
 
-    const pointer = pointInWorkspace(drag.workspaceMetrics, event.clientX, event.clientY);
+    const pointer = pointInWorkspace(drag.workspaceMetrics, clientX, clientY);
     const rawPoint = { x: pointer.x - drag.offsetX, y: pointer.y - drag.offsetY };
     const ignoreIds = new Set(drag.members.map((member) => member.id));
     const snapTarget =
@@ -621,9 +905,13 @@ export function InvestigationDesk() {
     });
   }
 
-  function endPieceDrag(event: ReactPointerEvent<HTMLElement>) {
+  function movePiece(event: ReactPointerEvent<HTMLElement>) {
+    updatePieceDrag(event.pointerId, event.clientX, event.clientY);
+  }
+
+  function finishPieceDrag(pointerId: number) {
     const drag = dragState.current;
-    if (!drag) return;
+    if (!drag || drag.pointerId !== pointerId) return;
     const pending = pendingMove.current;
     const pointsById = pending ? new Map(pending.points.map((item) => [item.id, item.point])) : null;
     clearDragTransforms();
@@ -643,34 +931,115 @@ export function InvestigationDesk() {
         ),
       );
     }
+    windowDragCleanup.current?.();
+    windowDragCleanup.current = null;
     try {
-      event.currentTarget.releasePointerCapture(event.pointerId);
+      drag.captureTarget.releasePointerCapture(pointerId);
     } catch {
       /* Pointer capture can already be gone after a cancel. */
     }
   }
 
-  function selectStringPiece(pieceId: string) {
-    if (!isStringMode) return;
-    setStringStartId((startId) => {
-      if (!startId || startId === pieceId) return startId === pieceId ? null : pieceId;
-      const pairKey = [startId, pieceId].sort().join("__");
-      setStringConnections((current) => {
-        const exists = current.some(({ fromId, toId }) => [fromId, toId].sort().join("__") === pairKey);
-        if (exists) return current;
-        const trimmed = current.length >= 6 ? current.slice(1) : current;
-        return [
-          ...trimmed,
-          {
-            id: `string_${pairKey}`,
-            fromId: startId,
-            toId: pieceId,
-            relationship: connectionRelationship,
-          },
-        ];
-      });
-      return null;
+  function endPieceDrag(event: ReactPointerEvent<HTMLElement>) {
+    finishPieceDrag(event.pointerId);
+  }
+
+  function removeStringConnection(id: string) {
+    setStringConnections((current) => current.filter((connection) => connection.id !== id));
+  }
+
+  function toggleStringConnection(fromId: string, toId: string) {
+    if (fromId === toId) return;
+    const pairKey = [fromId, toId].sort().join("__");
+    setStringConnections((current) => {
+      const existing = current.find(({ fromId, toId }) => [fromId, toId].sort().join("__") === pairKey);
+      if (existing) return current.filter((connection) => connection.id !== existing.id);
+      const trimmed = current.length >= 6 ? current.slice(1) : current;
+      return [
+        ...trimmed,
+        {
+          id: `string_${pairKey}`,
+          fromId,
+          toId,
+          relationship: connectionRelationship,
+        },
+      ];
     });
+  }
+
+  function beginStringDrag(event: ReactPointerEvent<HTMLElement>, pieceId: string) {
+    if (event.button !== 0) return;
+    const workspace = workspaceRef.current;
+    if (!workspace) return;
+
+    windowDragCleanup.current?.();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const point = pointInWorkspace(getWorkspaceMetrics(workspace), event.clientX, event.clientY);
+    stringDragState.current = {
+      fromId: pieceId,
+      pointerId: event.pointerId,
+      captureTarget: event.currentTarget,
+    };
+    setStringStartId(pieceId);
+    setStringPreview({ fromId: pieceId, to: point });
+    windowDragCleanup.current = bindWindowDragListeners(
+      event.pointerId,
+      (pointerEvent) => updateStringDrag(pointerEvent.pointerId, pointerEvent.clientX, pointerEvent.clientY),
+      (pointerEvent) => finishStringDrag(pointerEvent.pointerId, pointerEvent.clientX, pointerEvent.clientY),
+      (pointerEvent) => cancelStringDrag(pointerEvent.pointerId),
+    );
+  }
+
+  function updateStringDrag(pointerId: number, clientX: number, clientY: number) {
+    const drag = stringDragState.current;
+    const workspace = workspaceRef.current;
+    if (!drag || drag.pointerId !== pointerId || !workspace) return;
+    setStringPreview({ fromId: drag.fromId, to: pointInWorkspace(getWorkspaceMetrics(workspace), clientX, clientY) });
+  }
+
+  function finishStringDrag(pointerId: number, clientX: number, clientY: number) {
+    const drag = stringDragState.current;
+    if (!drag || drag.pointerId !== pointerId) return;
+    const targetId = pieceIdAtClientPoint(clientX, clientY, drag.fromId);
+    if (targetId) toggleStringConnection(drag.fromId, targetId);
+    stringDragState.current = null;
+    setStringStartId(null);
+    setStringPreview(null);
+    windowDragCleanup.current?.();
+    windowDragCleanup.current = null;
+    try {
+      drag.captureTarget.releasePointerCapture(pointerId);
+    } catch {
+      /* Pointer capture can already be gone after a cancel. */
+    }
+  }
+
+  function cancelStringDrag(pointerId: number) {
+    const drag = stringDragState.current;
+    if (!drag || drag.pointerId !== pointerId) return;
+    stringDragState.current = null;
+    setStringStartId(null);
+    setStringPreview(null);
+    windowDragCleanup.current?.();
+    windowDragCleanup.current = null;
+    try {
+      drag.captureTarget.releasePointerCapture(pointerId);
+    } catch {
+      /* Pointer capture can already be gone after a cancel. */
+    }
+  }
+
+  function pieceIdAtClientPoint(clientX: number, clientY: number, exceptId: string): string | null {
+    for (const piece of [...placed].reverse()) {
+      if (piece.id === exceptId) continue;
+      const node = pieceRefs.current.get(piece.id);
+      const rect = node?.getBoundingClientRect();
+      if (!rect) continue;
+      if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+        return piece.id;
+      }
+    }
+    return null;
   }
 
   function stringPoint(pieceId: string): Point | null {
@@ -694,24 +1063,9 @@ export function InvestigationDesk() {
               <span>{scriptIndex + 1} / {scriptScenes.length}</span>
               <strong>{currentScript.title}</strong>
             </div>
-            <div className="script-header-actions">
-              <button
-                className="desk-button"
-                type="button"
-                disabled={scriptIndex === 0}
-                onClick={() => setScriptIndex((index) => Math.max(0, index - 1))}
-              >
-                Prev
-              </button>
-              <button
-                className="desk-button"
-                type="button"
-                disabled={scriptIndex >= scriptScenes.length - 1}
-                onClick={() => setScriptIndex((index) => Math.min(scriptScenes.length - 1, index + 1))}
-              >
-                Scene
-              </button>
-            </div>
+            <span className={sceneComplete ? "script-status script-status--complete" : "script-status"}>
+              {sceneComplete ? "Complete" : "Active"}
+            </span>
           </header>
         ) : null}
         <div className="chat-log" aria-label="Dialogue messages" ref={chatLogRef}>
@@ -719,6 +1073,7 @@ export function InvestigationDesk() {
             <article
               className={[
                 "chat-line",
+                `chat-line--${speakerSides.get(message.speakerId) ?? "left"}`,
                 index === visibleChat.length - 1 ? "chat-line--current" : "",
                 isFlagMode ? "chat-line--flagging" : "",
                 isFlagged(`${message.speaker} line`, message.text) ? "chat-line--flagged" : "",
@@ -738,17 +1093,50 @@ export function InvestigationDesk() {
                   <p>{message.text}</p>
                   <span>{message.time ?? "court record"}</span>
                 </div>
-                {flagTask && message.text.includes(flagTask.target) ? (
+                {message.requiresReview && message.reviewAnswer === "flag" && flagTask && message.text.includes(flagTask.target) ? (
                   <button
                     className="flag-suggestion"
                     type="button"
                     onClick={(event) => {
                       event.stopPropagation();
                       toggleFlag(flagTask.target, flagTask.flag);
+                      setResolvedMessageIds((current) => new Set(current).add(message.id));
                     }}
                   >
                     {flagTask.flag}
                   </button>
+                ) : null}
+                {message.id === currentMessage?.id && currentMessageRequiresReview && !currentMessageIsActionBoard ? (
+                  <div className="line-review-actions" aria-label="Resolve dialogue line">
+                    {currentMessageIsClearReview ? (
+                      <button
+                        className="desk-button"
+                        type="button"
+                        disabled={resolvedMessageIds.has(message.id)}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          resolveCurrentMessage();
+                        }}
+                      >
+                        Nothing wrong
+                      </button>
+                    ) : null}
+                    {currentMessageHasFlag ? (
+                      <button
+                        className="desk-button desk-button--flag"
+                        type="button"
+                        disabled={resolvedMessageIds.has(message.id)}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          if (!flagTask) return;
+                          toggleFlag(flagTask.target, flagTask.flag);
+                          resolveCurrentMessage();
+                        }}
+                      >
+                        Find flag
+                      </button>
+                    ) : null}
+                  </div>
                 ) : null}
               </div>
               <div className="chat-tools">
@@ -783,7 +1171,7 @@ export function InvestigationDesk() {
                         <span>{piece.title}</span>
                       </>
                     ) : (
-                      <span>{message.time ?? "--:--"}</span>
+                      <span>{piece.title}</span>
                     )}
                   </button>
                 ))}
@@ -793,13 +1181,30 @@ export function InvestigationDesk() {
         </div>
         <div className="chat-controls" aria-label="Dialogue controls">
           <span>{Math.min(visibleCount, chat.length)} / {chat.length}</span>
+          {currentScript ? (
+            <span className="task-progress">
+              {[
+                timelineOrderTask ? `Timeline ${hasRequiredTimelineOrder ? "set" : "open"}` : undefined,
+                connectionTasks.length ? `String ${hasRequiredConnection ? "set" : "open"}` : undefined,
+                flagTask ? `Flag ${hasRequiredFlag ? "set" : "open"}` : undefined,
+              ]
+                .filter(Boolean)
+                .join(" / ")}
+            </span>
+          ) : null}
           <button
             className="desk-button"
             type="button"
-            disabled={!canStepForward}
-            onClick={() => setVisibleCount((count) => Math.min(chat.length, count + 1))}
+            disabled={primaryAdvancesScene ? !canAdvanceScene : !canStepForward}
+            onClick={() => {
+              if (primaryAdvancesScene) {
+                advanceScriptScene();
+                return;
+              }
+              setVisibleCount((count) => Math.min(chat.length, count + 1));
+            }}
           >
-            Next
+            {primaryAdvancesScene ? "Continue" : "Next"}
           </button>
         </div>
       </aside>
@@ -809,22 +1214,51 @@ export function InvestigationDesk() {
         aria-label="Evidence workspace"
         ref={workspaceRef}
       >
-        <svg className="workspace-string-layer" aria-hidden="true">
+        <svg className="workspace-string-layer" aria-label="Evidence connections">
           {stringConnections.map((connection) => {
             const from = stringPoint(connection.fromId);
             const to = stringPoint(connection.toId);
             if (!from || !to) return null;
             return (
-              <line
-                key={connection.id}
-                ref={registerStringLine(connection.id)}
-                x1={from.x}
-                y1={from.y}
-                x2={to.x}
-                y2={to.y}
-              />
+              <g key={connection.id} className="workspace-string">
+                <line
+                  className="workspace-string-hit"
+                  x1={from.x}
+                  y1={from.y}
+                  x2={to.x}
+                  y2={to.y}
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Remove connection"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    removeStringConnection(connection.id);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter" && event.key !== " ") return;
+                    event.preventDefault();
+                    removeStringConnection(connection.id);
+                  }}
+                />
+                <line
+                  ref={registerStringLine(connection.id)}
+                  x1={from.x}
+                  y1={from.y}
+                  x2={to.x}
+                  y2={to.y}
+                />
+              </g>
             );
           })}
+          {stringPreview ? (
+            <line
+              className="workspace-string-preview"
+              x1={stringPoint(stringPreview.fromId)?.x ?? stringPreview.to.x}
+              y1={stringPoint(stringPreview.fromId)?.y ?? stringPreview.to.y}
+              x2={stringPreview.to.x}
+              y2={stringPreview.to.y}
+            />
+          ) : null}
         </svg>
         {placed.map((piece) => (
           <article
@@ -834,13 +1268,14 @@ export function InvestigationDesk() {
               "workspace-piece",
               `workspace-piece--${piece.kind}`,
               piece.large ? "workspace-piece--evidence-object" : "",
+              expandedPieceIds.has(piece.id) ? "workspace-piece--expanded" : "",
               stringStartId === piece.id ? "workspace-piece--string-start" : "",
             ].filter(Boolean).join(" ")}
             style={{ left: piece.x, top: piece.y }}
             onPointerDown={(event) => {
-              if (isStringMode) {
+              if (event.shiftKey) {
                 event.stopPropagation();
-                selectStringPiece(piece.id);
+                beginStringDrag(event, piece.id);
                 return;
               }
               beginPieceDrag(event, piece);
@@ -849,13 +1284,35 @@ export function InvestigationDesk() {
             onPointerUp={endPieceDrag}
             onPointerCancel={endPieceDrag}
           >
-            {piece.evidenceType ? (
+            {piece.evidenceType && piece.kind !== "evidence" ? (
               <span className="workspace-piece-object-icon" aria-hidden="true">
                 <EvidenceTypeIcon type={piece.evidenceType} />
               </span>
             ) : null}
             <h3>{piece.title}</h3>
             <p>{piece.text}</p>
+            {piece.kind === "evidence" ? (
+              <button
+                className="workspace-piece-expand"
+                type="button"
+                aria-expanded={expandedPieceIds.has(piece.id)}
+                aria-label={`${expandedPieceIds.has(piece.id) ? "Collapse" : "Expand"} evidence ${piece.title}`}
+                title={expandedPieceIds.has(piece.id) ? "Collapse" : "Expand"}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  toggleExpandedPiece(piece.id);
+                }}
+              >
+                {expandedPieceIds.has(piece.id) ? "-" : "+"}
+              </button>
+            ) : null}
+            {piece.kind === "evidence" && expandedPieceIds.has(piece.id) ? (
+              <div className="workspace-piece-detail">
+                <p className="workspace-piece-summary">{piece.text}</p>
+                {piece.description ? <p>{piece.description}</p> : null}
+              </div>
+            ) : null}
             {piece.speaker || piece.time ? (
               <footer>
                 <span>{piece.speaker ?? "Record"}</span>
@@ -865,23 +1322,6 @@ export function InvestigationDesk() {
           </article>
         ))}
         <div className="workspace-flag-dock">
-          <button
-            className="workspace-string-button"
-            type="button"
-            aria-pressed={isStringMode}
-            aria-label={
-              isStringMode
-                ? "Stop connecting evidence with red string"
-                : `Connect evidence with red string${connectionRelationship ? `: ${connectionRelationship}` : ""}`
-            }
-            onClick={() => {
-              setIsStringMode((active) => !active);
-              setStringStartId(null);
-            }}
-          >
-            /
-            {stringConnections.length ? <span>{stringConnections.length}</span> : null}
-          </button>
           <button
             className="workspace-flag-button"
             type="button"
@@ -922,8 +1362,12 @@ function makeScriptChat(
   evidenceById: Map<string, EvidenceItem>,
   speakerById: Map<string, { name: string; role?: string }>,
 ): ChatMessage[] {
-  const lineMessages = scene.lines.map((line, index) => makeLineMessage(scene, line, index, speakerById));
-  const evidencePieces = [...scene.requiredEvidenceIds, ...(scene.optionalEvidenceIds ?? [])]
+  const evidenceSourceIds = unique([
+    ...scene.requiredEvidenceIds,
+    ...(scene.optionalEvidenceIds ?? []),
+    ...connectionTasksForScene(scene).flatMap((task) => [task.from, task.to]),
+  ]);
+  const evidencePieces = evidenceSourceIds
     .map((id) => evidenceById.get(id))
     .filter((item): item is EvidenceItem => Boolean(item))
     .map((evidence) => makeEvidencePiece(evidence));
@@ -937,27 +1381,39 @@ function makeScriptChat(
     time: piece.time,
     lane: piece.lane,
   }));
-  const claimPieces = (scene.claimCards ?? []).map((claim) => ({
-    id: `piece_${claim.id}`,
-    kind: "dialogue" as const,
-    sourceId: claim.id,
-    title: claim.category,
-    text: claim.text,
-    large: false,
-  }));
+  const scenePieces = [...evidencePieces, ...timelinePieces];
+  const piecesBySourceId = new Map(scenePieces.map((piece) => [piece.sourceId, piece]));
+  const lineMessages = scene.lines.map((line, index) =>
+    makeLineMessage(
+      scene,
+      line,
+      index,
+      speakerById,
+      unique(line.revealsPieceIds ?? [])
+        .map((id) => piecesBySourceId.get(id))
+        .filter((piece): piece is DeskPiece => Boolean(piece)),
+    ),
+  );
+  const revealedSourceIds = new Set(scene.lines.flatMap((line) => line.revealsPieceIds ?? []));
+  const actionPieces = scenePieces.filter((piece) => !revealedSourceIds.has(piece.sourceId));
+  const sourceLabel = (sourceId: string) => sourceLabelForScene(scene, sourceId, evidenceById);
   const actionText = [
     scene.puzzle,
     scene.flagTask
       ? `Flag: ${scene.flagTask.flag} — ${scene.flagTask.target}. ${scene.flagTask.detail}`
       : undefined,
-    scene.connectionTask
-      ? `Connect: ${scene.connectionTask.from} ${scene.connectionTask.relationship} ${scene.connectionTask.to}.${scene.connectionTask.limit ? ` Limit: ${scene.connectionTask.limit}` : ""}`
-      : undefined,
+    ...connectionTasksForScene(scene).map(
+      (task) =>
+        `Connect: ${sourceLabel(task.from)} ${task.relationship} ${sourceLabel(task.to)}.${task.limit ? ` Limit: ${task.limit}` : ""}`,
+    ),
+    scene.timelineOrderTask ? `Timeline order: ${scene.timelineOrderTask.ids.map(sourceLabel).join(" -> ")}` : undefined,
     scene.unlockedQuestion ? `Jury question: ${scene.unlockedQuestion}` : undefined,
     `Deduction: ${scene.deduction}`,
   ]
     .filter(Boolean)
     .join("\n\n");
+
+  if (scene.id === "script_intake") return lineMessages;
 
   return [
     ...lineMessages,
@@ -967,9 +1423,40 @@ function makeScriptChat(
       speaker: "Case Board",
       role: "player actions",
       text: actionText,
-      pieces: [...evidencePieces, ...timelinePieces, ...claimPieces],
+      pieces: actionPieces,
     },
   ];
+}
+
+function sourceLabelForScene(
+  scene: GameplayScriptScene,
+  sourceId: string,
+  evidenceById: Map<string, EvidenceItem>,
+): string {
+  const timelinePiece = scene.timelinePieces?.find((piece) => piece.id === sourceId);
+  if (timelinePiece) return timelinePiece.time ?? timelinePiece.label;
+  return evidenceById.get(sourceId)?.name ?? sourceId;
+}
+
+function requiredSourceIdsForScene(scene: GameplayScriptScene): Set<string> {
+  return new Set([
+    ...scene.requiredEvidenceIds,
+    ...connectionTasksForScene(scene).flatMap((task) => [task.from, task.to]),
+    ...(scene.timelineOrderTask?.ids ?? []),
+    ...(scene.timelinePieces ?? []).map((piece) => piece.id),
+  ]);
+}
+
+function usefulSourceIdsFromScenes(scenes: GameplayScriptScene[]): Set<string> {
+  return new Set(
+    scenes.flatMap((scene) => [
+      ...scene.requiredEvidenceIds,
+      ...(scene.optionalEvidenceIds ?? []),
+      ...connectionTasksForScene(scene).flatMap((task) => [task.from, task.to]),
+      ...(scene.timelineOrderTask?.ids ?? []),
+      ...(scene.timelinePieces ?? []).map((piece) => piece.id),
+    ]),
+  );
 }
 
 function makeLineMessage(
@@ -977,6 +1464,7 @@ function makeLineMessage(
   line: DialogueLine,
   index: number,
   speakerById: Map<string, { name: string; role?: string }>,
+  pieces: DeskPiece[] = [],
 ): ChatMessage {
   const speaker = line.speakerId ? speakerById.get(line.speakerId) : undefined;
   return {
@@ -985,7 +1473,12 @@ function makeLineMessage(
     speaker: line.action ? "Court Record" : speaker?.name ?? "Court Record",
     role: scene.phase ?? speaker?.role ?? "record",
     text: line.text,
-    pieces: [],
+    pieces,
+    requiresReview: line.requiresReview,
+    reviewAnswer: line.reviewAnswer,
+    requiresPlacedPieceIds: line.requiresPlacedPieceIds,
+    requiresTimelineOrderIds: line.requiresTimelineOrderIds,
+    requiresConnectionPairs: line.requiresConnectionPairs,
   };
 }
 
@@ -1010,6 +1503,8 @@ function makeEvidencePiece(evidence: EvidenceItem): DeskPiece {
     text: evidence.summary,
     description: evidence.detail,
     evidenceType: evidence.type,
+    evidenceTags: evidence.tags,
+    reliability: evidence.reliability,
     time: firstTime(evidence.summary, evidence.detail),
     large: true,
   };
@@ -1027,4 +1522,8 @@ function initials(name: string): string {
 
 function isTimelineEvidence(evidence: EvidenceItem): boolean {
   return evidence.tags.some((tag) => ["timeline", "alibi", "access", "footage", "record"].includes(tag));
+}
+
+function unique<T>(items: T[]): T[] {
+  return [...new Set(items)];
 }

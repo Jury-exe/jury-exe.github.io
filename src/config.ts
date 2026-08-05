@@ -6,3 +6,4 @@ function envFlag(value: string | undefined, defaultValue: boolean): boolean {
 }
 
 export const STUDY_MODE = envFlag(import.meta.env.VITE_STUDY_MODE, true);
+export const MAX_GAMEPLAY_SCENES = 8;
