@@ -1117,7 +1117,7 @@ export const brooksCase: CaseFile = {
         },
       ],
       puzzle:
-        "1. Put the timeline together in order: Event 1, then Event 2, then Event 3.\n2. Place Evidence 1, 2, and 3.\n3. Draw red string from each evidence object to its matching timeline piece.",
+        "1. Put the timeline together in order: Event 1, then Event 2, then Event 3.\n2. Place Evidence 1, 2, and 3.\n3. Drag from an object's red pin to another piece to tie red string between them.",
       deduction:
         "A timeline records what evidence establishes. Red string records why two pieces matter together. Neither turns an accusation into proof.",
     },

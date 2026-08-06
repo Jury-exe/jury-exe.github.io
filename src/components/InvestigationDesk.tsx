@@ -68,25 +68,24 @@ interface ChatMessage {
   requiresConnectionPairs?: GameplayConnectionPair[];
 }
 
-const timePattern = /\b(?:\d{1,2}:\d{2}(?:\s?[AP]M)?|~\d{1,2}:\d{2}|\d{1,2}:\d{2}[\u2013-]\d{1,2}:\d{2})\b/;
-const WORKSPACE_MARGIN = 28;
+const timePattern = /\b(?:\d{1,2}:\d{2}(?:\s?[AP]M)?|~\d{1,2}:\d{2}|\d{1,2}:\d{2}[–-]\d{1,2}:\d{2})\b/;
 /** The board keeps a gutter so pieces never tuck under its inset frame. The top gutter clears
  *  the board toolbar — which is a *variable* height, because the objectives checklist wraps to
  *  more rows on a narrow board, so the real margin is measured (see `getWorkspaceMetrics`) and
  *  this is only the fallback for when there is nothing to measure yet. */
+const WORKSPACE_MARGIN = 16;
 const WORKSPACE_TOP_MARGIN = 82;
 /** Breathing room between the bottom of the toolbar and the first piece. */
 const BOARD_BAR_CLEARANCE = 12;
 /* Both piece kinds are two-line cards: a heading (time / exhibit name) and the thing it
    actually says. A card that shows only its heading is a card nobody can read the board from. */
-const TIMELINE_PIECE_SIZE: Size = { width: 190, height: 70 };
-const EVIDENCE_PIECE_SIZE: Size = { width: 240, height: 48 };
-const SNAP_DISTANCE = 30;
+const TIMELINE_PIECE_SIZE: Size = { width: 206, height: 92 };
+const EVIDENCE_PIECE_SIZE: Size = { width: 262, height: 84 };
+const SNAP_DISTANCE = 34;
 /** Depth of the jigsaw tab, and therefore `height − depth` is the stacking pitch. Must match
- *  the `--jigsaw-mask` silhouette in styles.css. */
-const JIGSAW_CONNECTOR_DEPTH = 7;
+ *  the `--jigsaw-mask` silhouette in styles.css, which is authored at 206×92 with an 8px tab. */
+const JIGSAW_CONNECTOR_DEPTH = 8;
 const MAX_EVIDENCE_PIECES_PER_SCENE = 6;
-const STRING_SAG = 24;
 /** Free-spot search: how far a nudged piece may travel before we give up and stack it. */
 const FREE_SPOT_STEP = 14;
 const FREE_SPOT_RINGS = 40;
@@ -95,6 +94,9 @@ const LOOSE_FLAG_DETAIL = "Flagged for review";
 /** Above this, the board stops being a surface you can read and starts being a pile — the
  *  scene-change notice says so rather than quietly deleting the player's work for them. */
 const CROWDED_BOARD_COUNT = 12;
+/** How far a red string dips between its two pins. Straight lines read as UI connectors;
+ *  a sagging line reads as string with weight on it. */
+const STRING_SAG = 24;
 
 /* The board is user-resizable. The stored value is the *fraction of the desk* the board takes,
    so it survives a window resize; everything the board gives up goes to the 3D render and the
@@ -169,6 +171,8 @@ interface StringDragState {
 interface StringPreview {
   fromId: string;
   to: Point;
+  /** Set while the pointer is over a piece — the preview snaps to that piece's pin so you can
+   *  see the connection you are about to make before you commit to it. */
   targetId?: string;
 }
 
@@ -348,6 +352,7 @@ function preferredSpot(piece: DeskPiece, pieces: PlacedPiece[], metrics: Workspa
     y: metrics.topMargin + count * (EVIDENCE_PIECE_SIZE.height + 12),
   };
 }
+
 function fallbackWorkspaceMetrics(): WorkspaceMetrics {
   return {
     rect: new DOMRect(),
@@ -605,6 +610,7 @@ export function InvestigationDesk() {
   const [scriptIndex, setScriptIndex] = useState(0);
   const [placed, setPlaced] = useState<PlacedPiece[]>([]);
   const [flags, setFlags] = useState<FlagRecord[]>([]);
+  const [isFlagMode, setIsFlagMode] = useState(false);
   const [stringStartId, setStringStartId] = useState<string | null>(null);
   const [stringConnections, setStringConnections] = useState<StringConnection[]>([]);
   const [sourceDragPreview, setSourceDragPreview] = useState<SourceDragPreview | null>(null);
@@ -627,6 +633,7 @@ export function InvestigationDesk() {
   const dragState = useRef<DragState | null>(null);
   const sourceDragState = useRef<SourceDragState | null>(null);
   const stringDragState = useRef<StringDragState | null>(null);
+  const suppressSourceClick = useRef(false);
   const moveFrame = useRef<number | null>(null);
   const pendingMove = useRef<{ points: Array<{ id: string; point: Point }> } | null>(null);
   const windowDragCleanup = useRef<(() => void) | null>(null);
@@ -837,6 +844,7 @@ export function InvestigationDesk() {
 
   useEffect(() => {
     setStringStartId(null);
+    setIsFlagMode(false);
     setSourceDragPreview(null);
     setStringPreview(null);
     setVisibleCount(1);
@@ -918,26 +926,31 @@ export function InvestigationDesk() {
     });
   }
 
+  /**
+   * The guided review button. It records two things: the flag the scene is testing for (which
+   * `hasRequiredFlag` reads) and a mark against the line itself, so the transcript shows which
+   * line the player challenged. Additive rather than a toggle — the button disables once used.
+   */
   function setReviewFlag(message: ChatMessage, task: GameplayFlagTask) {
     setFlags((current) => {
       const requiredFlagExists = current.some((flag) => flag.target === task.target && flag.detail === task.flag);
-      const lineFlagExists = current.some((flag) => flag.target === `${message.speaker} line` && flag.detail === message.text);
+      const lineFlagExists = current.some(
+        (flag) => flag.target === `${message.speaker} line` && flag.detail === message.text,
+      );
       const additions: FlagRecord[] = [];
 
       if (!requiredFlagExists) {
-        additions.push({ id: `flag_${current.length + additions.length + 1}`, target: task.target, detail: task.flag });
+        additions.push({ id: `flag_${task.target}_${task.flag}`, target: task.target, detail: task.flag });
       }
       if (!lineFlagExists) {
         additions.push({
-          id: `flag_${current.length + additions.length + 1}`,
+          id: `flag_line_${message.id}`,
           target: `${message.speaker} line`,
           detail: message.text,
         });
       }
 
       return additions.length ? [...current, ...additions] : current;
-    });
-  }
     });
   }
 
@@ -979,6 +992,7 @@ export function InvestigationDesk() {
     if (!currentScript || !canAdvanceScene) return;
 
     setStringStartId(null);
+    setIsFlagMode(false);
     setSourceDragPreview(null);
     setStringPreview(null);
     setBoardNotice(
@@ -1004,7 +1018,7 @@ export function InvestigationDesk() {
     });
   }
 
-/** Take a piece back off the board. Its strings go with it — a string to nothing is a lie. */
+  /** Take a piece back off the board. Its strings go with it — a string to nothing is a lie. */
   function removePiece(id: string) {
     setPlaced((current) => current.filter((piece) => piece.id !== id));
     setStringConnections((current) =>
@@ -1048,6 +1062,7 @@ export function InvestigationDesk() {
       return [...current, { ...piece, ...point }];
     });
   }
+
   function placePieceAt(piece: DeskPiece, point: Point, metrics: WorkspaceMetrics) {
     setPlaced((current) => {
       if (current.some((item) => item.id === piece.id)) return current;
@@ -1134,6 +1149,10 @@ export function InvestigationDesk() {
           placePieceAt(drag.piece, pointInWorkspace(metrics, clientX, clientY), metrics);
         }
       }
+      suppressSourceClick.current = true;
+      window.setTimeout(() => {
+        suppressSourceClick.current = false;
+      }, 0);
     }
 
     sourceDragState.current = null;
@@ -1208,7 +1227,6 @@ export function InvestigationDesk() {
     if (!drag) return;
     for (const member of drag.members) {
       const node = pieceRefs.current.get(member.id);
-      if (!node) continue;
       if (node) {
         node.style.transform = "";
         node.classList.remove("workspace-piece--dragging");
@@ -1242,6 +1260,8 @@ export function InvestigationDesk() {
     return { x: point.x + size.width / 2, y: point.y + size.height / 2 };
   }
 
+  /** A quadratic curve that dips below the straight line between two pins, so the connection
+   *  reads as string hanging between them rather than as a wire diagram. */
   function stringPath(from: Point, to: Point): string {
     const control = {
       x: (from.x + to.x) / 2,
@@ -1319,7 +1339,6 @@ export function InvestigationDesk() {
     const workspace = workspaceRef.current;
     if (!workspace) return;
 
-    playSfx("sfx/ui-select", 0.1);
     // A connector armed by a click turns the next piece you touch into the string's other end.
     if (stringStartId && stringStartId !== piece.id) {
       event.stopPropagation();
@@ -1328,6 +1347,8 @@ export function InvestigationDesk() {
       setStringPreview(null);
       return;
     }
+
+    playSfx("sfx/ui-select", 0.1);
     windowDragCleanup.current?.();
     event.currentTarget.setPointerCapture(event.pointerId);
     const workspaceMetrics = getWorkspaceMetrics(workspace);
@@ -1547,12 +1568,13 @@ export function InvestigationDesk() {
     const workspace = workspaceRef.current;
     if (!drag || drag.pointerId !== pointerId || !workspace) return;
     if (Math.hypot(clientX - drag.startClient.x, clientY - drag.startClient.y) > 4) drag.moved = true;
+    // Over a piece, the preview jumps to that piece's pin — you see the connection you are
+    // about to make rather than a line trailing your cursor across it.
     const targetId = pieceIdAtClientPoint(clientX, clientY, drag.fromId) ?? undefined;
     const pointer = pointInWorkspace(getWorkspaceMetrics(workspace), clientX, clientY);
-    const targetPoint = targetId ? stringPoint(targetId) : null;
     setStringPreview({
       fromId: drag.fromId,
-      to: targetPoint ?? pointer,
+      to: (targetId ? stringPoint(targetId) : null) ?? pointer,
       targetId,
     });
   }
@@ -1710,7 +1732,7 @@ export function InvestigationDesk() {
                 `chat-line--${speakerSides.get(message.speakerId) ?? "left"}`,
                 index === visibleChat.length - 1 ? "chat-line--current" : "",
                 isFlagMode ? "chat-line--flagging" : "",
-                (isMessageFlagged(message) || isFlagged(`${message.speaker} line`, message.text)) ? "chat-line--flagged" : "",
+                isMessageFlagged(message) ? "chat-line--flagged" : "",
               ].filter(Boolean).join(" ")}
               key={message.id}
               onClick={() => {
@@ -1727,6 +1749,19 @@ export function InvestigationDesk() {
                   <p>{message.text}</p>
                   <span>{message.time ?? "court record"}</span>
                 </div>
+                {message.requiresReview && message.reviewAnswer === "flag" && flagTask && message.text.includes(flagTask.target) ? (
+                  <button
+                    className="flag-suggestion"
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      toggleFlag(flagTask.target, flagTask.flag);
+                      setResolvedMessageIds((current) => new Set(current).add(message.id));
+                    }}
+                  >
+                    {flagTask.flag}
+                  </button>
+                ) : null}
                 {message.id === currentMessage?.id && currentMessageRequiresReview && !currentMessageIsActionBoard ? (
                   <div className="line-review-actions" aria-label="Resolve dialogue line">
                     {currentMessageIsClearReview ? (
@@ -1778,7 +1813,11 @@ export function InvestigationDesk() {
                     onPointerCancel={cancelSourceDrag}
                     onClick={(event) => {
                       event.stopPropagation();
-                      event.preventDefault();
+                      if (suppressSourceClick.current) {
+                        event.preventDefault();
+                        return;
+                      }
+                      placePiece(piece);
                     }}
                     aria-label={`Add ${piece.kind === "evidence" ? "evidence" : "information"} ${piece.title} to the board`}
                   >
@@ -1989,24 +2028,23 @@ export function InvestigationDesk() {
                     removeStringConnection(connection.id);
                   }}
                 />
-                <path
-                  ref={registerStringLine(connection.id)}
-                  d={stringPath(from, to)}
-                />
+                <path ref={registerStringLine(connection.id)} d={stringPath(from, to)} />
               </g>
             );
           })}
-          {stringPreview ? (
-            (() => {
-              const from = stringPoint(stringPreview.fromId) ?? stringPreview.to;
-              const to = stringPreview.targetId
-                ? (stringPoint(stringPreview.targetId) ?? stringPreview.to)
-                : stringPreview.to;
-              return <path className="workspace-string-preview" d={stringPath(from, to)} />;
-            })()
-          ) : null}
+          {stringPreview
+            ? (() => {
+                const from = stringPoint(stringPreview.fromId) ?? stringPreview.to;
+                const to = stringPreview.targetId
+                  ? (stringPoint(stringPreview.targetId) ?? stringPreview.to)
+                  : stringPreview.to;
+                return <path className="workspace-string-preview" d={stringPath(from, to)} />;
+              })()
+            : null}
         </svg>
         {placed.map((piece) => (
+          /* The jigsaw card is SVG-masked, so it cannot cast a CSS shadow — the mask clips it.
+             A masked sibling offset behind the card does the job instead. */
           <Fragment key={piece.id}>
             {piece.kind === "timeline" ? (
               <span
@@ -2016,103 +2054,137 @@ export function InvestigationDesk() {
                 aria-hidden="true"
               />
             ) : null}
-            <article
-              ref={registerPiece(piece.id)}
-              className={[
-                "workspace-piece",
-                `workspace-piece--${piece.kind}`,
-                piece.large ? "workspace-piece--evidence-object" : "",
-                expandedPieceIds.has(piece.id) ? "workspace-piece--expanded" : "",
-                stringStartId === piece.id ? "workspace-piece--string-start" : "",
-                stringStartId && stringStartId !== piece.id ? "workspace-piece--string-target" : "",
-              ].filter(Boolean).join(" ")}
-              style={{ left: piece.x, top: piece.y }}
-              onPointerDown={(event) => {
-                if (event.shiftKey) {
-                  event.stopPropagation();
-                  beginStringDrag(event, piece.id);
-                  return;
-                }
-                beginPieceDrag(event, piece);
-              }}
-              onPointerMove={movePiece}
-              onPointerUp={endPieceDrag}
-              onPointerCancel={endPieceDrag}
-            >
-              <div className="workspace-piece-head">
+          <article
+            ref={registerPiece(piece.id)}
+            className={[
+              "workspace-piece",
+              `workspace-piece--${piece.kind}`,
+              piece.large ? "workspace-piece--evidence-object" : "",
+              expandedPieceIds.has(piece.id) ? "workspace-piece--expanded" : "",
+              stringStartId === piece.id ? "workspace-piece--string-start" : "",
+              stringStartId && stringStartId !== piece.id ? "workspace-piece--string-target" : "",
+            ].filter(Boolean).join(" ")}
+            style={{ left: piece.x, top: piece.y }}
+            onPointerDown={(event) => {
+              if (event.shiftKey) {
+                event.stopPropagation();
+                beginStringDrag(event, piece.id);
+                return;
+              }
+              beginPieceDrag(event, piece);
+            }}
+            onPointerMove={movePiece}
+            onPointerUp={endPieceDrag}
+            onPointerCancel={endPieceDrag}
+          >
+            <div className="workspace-piece-head">
+              {piece.kind === "evidence" ? (
+                <span className="workspace-piece-object-icon" aria-hidden="true">
+                  {piece.evidenceType ? <EvidenceTypeIcon type={piece.evidenceType} /> : null}
+                </span>
+              ) : null}
+              <h3>{piece.title}</h3>
+              {/* One bordered tool strip, so the string pin reads as a control and not as a
+                  stray red dot dropped on the card. */}
+              <div className="workspace-piece-actions">
+                <button
+                  className={[
+                    "workspace-piece-pin",
+                    connectionTasks.length && !hasRequiredConnection ? "workspace-piece-pin--hint" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  type="button"
+                  data-string-anchor=""
+                  aria-pressed={stringStartId === piece.id}
+                  aria-label={`Draw red string from ${piece.title}`}
+                  title="Red string — drag from this pin onto another piece to connect them"
+                  onPointerDown={(event) => {
+                    event.stopPropagation();
+                    beginStringDrag(event, piece.id);
+                  }}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <span className="workspace-piece-pin-head" aria-hidden="true" />
+                </button>
                 {piece.kind === "evidence" ? (
-                  <span className="workspace-piece-object-icon" aria-hidden="true">
-                    {piece.evidenceType ? <EvidenceTypeIcon type={piece.evidenceType} /> : null}
-                  </span>
-                ) : null}
-                <h3>{piece.title}</h3>
-                {/* One bordered tool strip, so the string pin reads as a control and not as a
-                    stray red dot dropped on the card. */}
-                <div className="workspace-piece-actions">
                   <button
-                    className={[
-                      "workspace-piece-pin",
-                      connectionTasks.length && !hasRequiredConnection ? "workspace-piece-pin--hint" : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" ")}
+                    className="workspace-piece-expand"
                     type="button"
-                    data-string-anchor=""
-                    aria-pressed={stringStartId === piece.id}
-                    aria-label={`Draw red string from ${piece.title}`}
-                    title="Red string — drag from this pin onto another piece to connect them"
-                    onPointerDown={(event) => {
-                      event.stopPropagation();
-                      beginStringDrag(event, piece.id);
-                    }}
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    <span className="workspace-piece-pin-head" aria-hidden="true" />
-                  </button>
-                  {piece.kind === "evidence" ? (
-                    <button
-                      className="workspace-piece-expand"
-                      type="button"
-                      aria-expanded={expandedPieceIds.has(piece.id)}
-                      aria-label={`${expandedPieceIds.has(piece.id) ? "Collapse" : "Expand"} evidence ${piece.title}`}
-                      title={expandedPieceIds.has(piece.id) ? "Hide the exhibit detail" : "Read the exhibit detail"}
-                      onPointerDown={(event) => event.stopPropagation()}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        toggleExpandedPiece(piece.id);
-                      }}
-                    >
-                      {expandedPieceIds.has(piece.id) ? "−" : "+"}
-                    </button>
-                  ) : null}
-                  <button
-                    className="workspace-piece-remove"
-                    type="button"
-                    aria-label={`Take ${piece.title} off the board`}
-                    title="Take off the board"
+                    aria-expanded={expandedPieceIds.has(piece.id)}
+                    aria-label={`${expandedPieceIds.has(piece.id) ? "Collapse" : "Expand"} evidence ${piece.title}`}
+                    title={expandedPieceIds.has(piece.id) ? "Hide the exhibit detail" : "Read the exhibit detail"}
                     onPointerDown={(event) => event.stopPropagation()}
                     onClick={(event) => {
                       event.stopPropagation();
-                      removePiece(piece.id);
+                      toggleExpandedPiece(piece.id);
                     }}
                   >
-                    {"×"}
+                    {expandedPieceIds.has(piece.id) ? "−" : "+"}
                   </button>
-                </div>
+                ) : null}
+                <button
+                  className="workspace-piece-remove"
+                  type="button"
+                  aria-label={`Take ${piece.title} off the board`}
+                  title="Take off the board"
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    removePiece(piece.id);
+                  }}
+                >
+                  {"×"}
+                </button>
               </div>
-              <p>{piece.text}</p>
-              {piece.kind === "evidence" && expandedPieceIds.has(piece.id) ? (
-                <div className="workspace-piece-detail">
-                  {piece.description ? <p>{piece.description}</p> : <p>No further detail on the record.</p>}
-                </div>
-              ) : null}
-              {piece.kind === "timeline" && piece.lane ? (
-                <span className="workspace-piece-lane" aria-hidden="true">
-                  {piece.lane}
-                </span>
-              ) : null}
-            </article>
+            </div>
+            <p>{piece.text}</p>
+            {piece.kind === "evidence" && expandedPieceIds.has(piece.id) ? (
+              <div className="workspace-piece-detail">
+                {piece.description ? <p>{piece.description}</p> : <p>No further detail on the record.</p>}
+              </div>
+            ) : null}
+            {piece.kind === "timeline" && piece.lane ? (
+              <span className="workspace-piece-lane" aria-hidden="true">
+                {piece.lane}
+              </span>
+            ) : null}
+          </article>
           </Fragment>
+        ))}
+      </section>
+      {sourceDragPreview ? (
+        <>
+          {sourceDragPreview.piece.kind === "timeline" ? (
+            <span
+              className="workspace-piece-shadow workspace-piece-shadow--timeline source-drag-preview-shadow"
+              style={{ left: sourceDragPreview.x, top: sourceDragPreview.y }}
+              aria-hidden="true"
+            />
+          ) : null}
+        <div
+          className={[
+            "source-drag-preview",
+            `source-drag-preview--${sourceDragPreview.piece.kind}`,
+            sourceDragPreview.piece.large ? "source-drag-preview--evidence-object" : "",
+            sourceDragPreview.canDrop ? "source-drag-preview--droppable" : "",
+          ].filter(Boolean).join(" ")}
+          style={{ left: sourceDragPreview.x, top: sourceDragPreview.y }}
+          aria-hidden="true"
+        >
+          <div className="workspace-piece-head">
+            {sourceDragPreview.piece.kind === "evidence" ? (
+              <span className="workspace-piece-object-icon">
+                {sourceDragPreview.piece.evidenceType ? (
+                  <EvidenceTypeIcon type={sourceDragPreview.piece.evidenceType} />
+                ) : null}
+              </span>
+            ) : null}
+            <h3>{sourceDragPreview.piece.title}</h3>
+          </div>
+          <p>{sourceDragPreview.piece.text}</p>
+        </div>
+        </>
       ) : null}
     </section>
   );

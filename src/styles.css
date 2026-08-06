@@ -846,13 +846,10 @@ button {
 
 .timeline-mini-card span:last-child,
 .timeline-mini-card > span:only-child {
-  grid-column: 2;
   align-self: center;
   display: -webkit-box;
   overflow: hidden;
   overflow-wrap: anywhere;
-  padding: 0 8px 0 0;
-  text-align: center;
   font-weight: 600;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1344,109 +1341,10 @@ button {
   cursor: grab;
   touch-action: none;
   user-select: none;
-  box-shadow:
-    7px 8px 0 rgba(34, 20, 10, 0.42),
-    2px 2px 0 rgba(20, 12, 6, 0.28);
+  filter: drop-shadow(0 8px 11px rgba(69, 40, 17, 0.3));
   will-change: transform;
 }
 
-.workspace-piece-shadow {
-  position: absolute;
-  z-index: 1;
-  pointer-events: none;
-}
-
-.workspace-piece-shadow--timeline {
-  width: 190px;
-  height: 70px;
-  background: rgba(34, 20, 10, 0.48);
-  transform: translate(8px, 9px);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 190 70'%3E%3Cpath fill='black' d='M8 0h75l12 7 12-7h75c4.5 0 8 3.5 8 8v47c0 4.5-3.5 8-8 8h-75L95 70 83 63H8c-4.5 0-8-3.5-8-8V8c0-4.5 3.5-8 8-8z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 190 70'%3E%3Cpath fill='black' d='M8 0h75l12 7 12-7h75c4.5 0 8 3.5 8 8v47c0 4.5-3.5 8-8 8h-75L95 70 83 63H8c-4.5 0-8-3.5-8-8V8c0-4.5 3.5-8 8-8z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
-}
-
-.workspace-piece-shadow--dragging {
-  z-index: 2;
-}
-
-.source-drag-preview {
-  --piece-bg: var(--paper-3);
-  position: fixed;
-  z-index: 100;
-  width: 190px;
-  pointer-events: none;
-  transform: translate(-50%, -50%);
-  opacity: 0.9;
-}
-
-.source-drag-preview--droppable {
-  opacity: 0.98;
-  border-color: var(--hover);
-}
-
-.source-drag-preview--timeline {
-  height: 70px;
-  min-height: 70px;
-  place-items: center;
-  padding: 18px;
-  text-align: center;
-  box-shadow: none;
-}
-
-.source-drag-preview-shadow {
-  position: fixed;
-  z-index: 99;
-  transform: translate(calc(-50% + 8px), calc(-50% + 9px));
-}
-
-.source-drag-preview--evidence-object {
-  width: 240px;
-}
-
-.source-drag-preview h3 {
-  margin: 0;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.86rem;
-  line-height: 1.1;
-}
-
-.source-drag-preview--evidence-object h3 {
-  grid-column: 1;
-}
-
-.workspace-piece::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 5px;
-  z-index: 2;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 35% 32%, rgba(255, 220, 166, 0.96) 0 1.5px, transparent 1.8px),
-    linear-gradient(135deg, #c84f48, #7d221e);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.28),
-    0 2px 5px rgba(45, 23, 12, 0.34);
-  transform: translateX(-50%);
-}
-
-.workspace-piece::after {
-  content: "";
-  position: absolute;
-  left: 18px;
-  right: 18px;
-  top: -7px;
-  z-index: 1;
-  height: 16px;
-  background: rgba(238, 219, 174, 0.42);
-  border: 1px solid rgba(138, 101, 58, 0.18);
-  transform: rotate(-1.5deg);
-}
 .workspace-piece > * {
   position: relative;
   z-index: 1;
@@ -1459,11 +1357,7 @@ button {
 .workspace-piece:active,
 .workspace-piece--dragging {
   cursor: grabbing;
-  z-index: 3;
-}
-
-.workspace-piece.source-drag-preview {
-  z-index: 100;
+  z-index: 2;
 }
 
 /* "Let go and it clicks in." Without this the jigsaw join is invisible until it has happened. */
@@ -1482,6 +1376,7 @@ button {
   flex: 1 1 auto;
   min-width: 0;
   margin: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1517,9 +1412,37 @@ button {
   text-align: left;
   border: 0;
   border-radius: 0;
-  box-shadow: none;
   -webkit-mask: var(--jigsaw-mask);
   mask: var(--jigsaw-mask);
+}
+
+/* A masked element cannot cast a shadow — the mask clips the shadow too — so the jigsaw card's
+   drop shadow is a second masked element sitting behind it, offset. It uses the SAME
+   `--jigsaw-mask` and the same 206×92 box as the card, so the two can never drift apart.
+   InvestigationDesk renders it as a sibling and drags it with the card. */
+.workspace-piece-shadow {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.workspace-piece-shadow--timeline {
+  width: 206px;
+  height: 92px;
+  background: rgba(34, 20, 10, 0.48);
+  transform: translate(8px, 9px);
+  -webkit-mask: var(--jigsaw-mask);
+  mask: var(--jigsaw-mask);
+}
+
+.workspace-piece-shadow--dragging {
+  z-index: 2;
+}
+
+.source-drag-preview-shadow {
+  position: fixed;
+  z-index: 99;
+  transform: translate(calc(-50% + 8px), calc(-50% + 9px));
 }
 
 .workspace-piece--timeline h3 {
@@ -1547,21 +1470,7 @@ button {
 /* ---------------------------------------------------------------- exhibit piece */
 
 .workspace-piece--evidence-object {
-  width: min(240px, calc(100% - 56px));
-  min-height: 0;
-  grid-template-columns: minmax(0, 1fr) 26px;
-  grid-template-rows: 30px;
-  column-gap: 8px;
-  row-gap: 0;
-  align-content: start;
-  align-items: center;
-  padding: 8px 10px 8px 12px;
-  --piece-bg: var(--paper-3);
-  --piece-ink: var(--ink);
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.34), transparent 48%),
-    linear-gradient(180deg, color-mix(in srgb, var(--paper-3), #fff 7%), color-mix(in srgb, var(--paper-3), #000 8%));
-  border-radius: 0;
+  width: min(262px, calc(100% - 40px));
 }
 
 .workspace-piece--evidence-object.workspace-piece--expanded {
@@ -4178,13 +4087,13 @@ button {
    with a screenshot on it. The art is the layout; the menu is staged on top of it. */
 /* THE ONE THING TO KNOW ABOUT THIS SCREEN'S COLOUR:
    the app palette is light (`--ink` is near-black brown on cream paper), but the title screen
-   is a dark room under a dark scrim. Inheriting `--ink` here painted the wordmark dark brown
-   on near-black and it effectively disappeared. Every text colour on this screen is therefore
-   declared locally, light-on-dark, and never inherited from the paper tokens. */
+   is a room under a scrim. Inheriting `--ink` here painted the wordmark dark brown on a dark
+   room and it effectively disappeared. Every text colour on this screen is therefore declared
+   locally, light-on-dark, and never inherited from the paper tokens. */
 .title {
-  --title-ink: #f6ead2;
-  --title-ink-mid: rgba(238, 226, 205, 0.82);
-  --title-ink-quiet: rgba(228, 214, 191, 0.66);
+  --title-ink: var(--paper-3);
+  --title-ink-mid: var(--paper-shadow);
+  --title-ink-quiet: var(--key-dim);
   position: relative;
   height: 100dvh;
   overflow: hidden;
@@ -4296,12 +4205,7 @@ button {
   font-weight: 800;
   letter-spacing: 0.12em;
   line-height: 1.05;
-  color: var(--title-ink);
-  /* The room behind the wordmark is not uniformly dark, so the type carries its own shadow
-     rather than trusting the scrim to be dark enough everywhere the letters land. */
-  text-shadow:
-    0 1px 0 rgba(0, 0, 0, 0.55),
-    0 4px 24px rgba(0, 0, 0, 0.8);
+  color: var(--paper-3);
 }
 
 .wordmark-sub {
@@ -4309,8 +4213,7 @@ button {
   font-family: var(--doc);
   font-size: 0.95rem;
   letter-spacing: 0.08em;
-  color: var(--court-blue-light);
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
+  color: var(--timeline-yellow);
 }
 
 .menu {
@@ -4347,14 +4250,10 @@ button {
    text and a visible edge of its own — the paper-palette ghost was dark-on-dark here. */
 .menu-btn.btn--ghost {
   min-height: 44px;
-  border: 1px solid rgba(246, 234, 210, 0.34);
-  background: rgba(16, 19, 23, 0.42);
-  color: var(--title-ink-mid);
-}
-
-.menu-btn.btn--ghost:hover {
-  border-color: rgba(246, 234, 210, 0.72);
-  color: var(--title-ink);
+  background: transparent;
+  color: var(--paper-3);
+  text-decoration-color: var(--key-dim);
+  box-shadow: none;
 }
 /* The "new session" link is a housekeeping action, not part of the main choice — kept quiet and
    small so it never competes with "Take your seat". */
@@ -4382,8 +4281,7 @@ button {
   margin: 16px auto 0;
   font-size: 0.92rem;
   line-height: 1.45;
-  color: var(--title-ink-mid);
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+  color: var(--paper-shadow);
 }
 
 /* Sheet screens — credits, briefing. A single system-level card on the darker paper value. */
