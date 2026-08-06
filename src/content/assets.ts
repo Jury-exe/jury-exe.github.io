@@ -4,7 +4,11 @@
  */
 export const ASSETS: Record<string, string> = {
   // "portraits/suspect_a": "/assets/portraits/suspect_a.png",
-  // "sfx/correct": "/assets/audio/correct.mp3",
+  "sfx/ui-click": "/assets/audio/sfx/kenney-impact-sounds/impactWood_light_000.ogg",
+  "sfx/ui-select": "/assets/audio/sfx/kenney-impact-sounds/impactWood_light_002.ogg",
+  "sfx/workspace-drop": "/assets/audio/sfx/kenney-impact-sounds/impactWood_medium_001.ogg",
+  "sfx/workspace-wire": "/assets/audio/sfx/kenney-impact-sounds/impactSoft_medium_003.ogg",
+  "sfx/workspace-expand": "/assets/audio/sfx/kenney-impact-sounds/impactPlank_medium_000.ogg",
 };
 
 /** Returns undefined for an unresolved key so the UI can fall back to a placeholder. */

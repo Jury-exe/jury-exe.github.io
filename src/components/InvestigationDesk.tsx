@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { flushSync } from "react-dom";
+import { playSfx } from "../audio/sfx";
 import type {
   DialogueLine,
   EvidenceItem,
@@ -528,6 +529,7 @@ export function InvestigationDesk() {
   }
 
   function toggleExpandedPiece(id: string) {
+    playSfx("sfx/workspace-expand", 0.1);
     setExpandedPieceIds((current) => {
       const next = new Set(current);
       if (next.has(id)) {
@@ -553,6 +555,7 @@ export function InvestigationDesk() {
 
   function beginSourceDrag(event: ReactPointerEvent<HTMLButtonElement>, piece: DeskPiece) {
     if (event.button !== 0) return;
+    playSfx("sfx/ui-select", 0.12);
     windowDragCleanup.current?.();
     sourceDragState.current = {
       piece,
@@ -617,6 +620,7 @@ export function InvestigationDesk() {
           clientY >= rect.top &&
           clientY <= rect.bottom;
         if (canDrop) {
+          playSfx("sfx/workspace-drop", 0.13);
           placePieceAt(drag.piece, pointInWorkspace(metrics, clientX, clientY), metrics);
         }
       }
@@ -804,6 +808,7 @@ export function InvestigationDesk() {
     const workspace = workspaceRef.current;
     if (!workspace) return;
 
+    playSfx("sfx/ui-select", 0.1);
     windowDragCleanup.current?.();
     event.currentTarget.setPointerCapture(event.pointerId);
     const workspaceMetrics = getWorkspaceMetrics(workspace);
@@ -912,6 +917,7 @@ export function InvestigationDesk() {
       moveFrame.current = null;
     }
     if (pointsById) {
+      playSfx("sfx/workspace-drop", 0.1);
       flushSync(() =>
         setPlaced((current) =>
           current.map((item) => {
@@ -935,6 +941,7 @@ export function InvestigationDesk() {
   }
 
   function removeStringConnection(id: string) {
+    playSfx("sfx/workspace-wire", 0.08);
     setStringConnections((current) => current.filter((connection) => connection.id !== id));
   }
 
@@ -965,6 +972,7 @@ export function InvestigationDesk() {
     windowDragCleanup.current?.();
     event.currentTarget.setPointerCapture(event.pointerId);
     const point = pointInWorkspace(getWorkspaceMetrics(workspace), event.clientX, event.clientY);
+    playSfx("sfx/workspace-wire", 0.08);
     stringDragState.current = {
       fromId: pieceId,
       pointerId: event.pointerId,
@@ -998,7 +1006,10 @@ export function InvestigationDesk() {
     const drag = stringDragState.current;
     if (!drag || drag.pointerId !== pointerId) return;
     const targetId = pieceIdAtClientPoint(clientX, clientY, drag.fromId);
-    if (targetId) toggleStringConnection(drag.fromId, targetId);
+    if (targetId) {
+      playSfx("sfx/workspace-drop", 0.1);
+      toggleStringConnection(drag.fromId, targetId);
+    }
     stringDragState.current = null;
     setStringStartId(null);
     setStringPreview(null);
@@ -1095,6 +1106,7 @@ export function InvestigationDesk() {
                         disabled={resolvedMessageIds.has(message.id)}
                         onClick={(event) => {
                           event.stopPropagation();
+                          playSfx("sfx/ui-click", 0.08);
                           resolveCurrentMessage();
                         }}
                       >
@@ -1109,6 +1121,7 @@ export function InvestigationDesk() {
                         onClick={(event) => {
                           event.stopPropagation();
                           if (!flagTask) return;
+                          playSfx("sfx/ui-click", 0.08);
                           setReviewFlag(message, flagTask);
                           resolveCurrentMessage();
                         }}
@@ -1173,6 +1186,7 @@ export function InvestigationDesk() {
             type="button"
             disabled={primaryAdvancesScene ? !canAdvanceScene : !canStepForward}
             onClick={() => {
+              playSfx("sfx/ui-click", 0.08);
               if (primaryAdvancesScene) {
                 advanceScriptScene();
                 return;
