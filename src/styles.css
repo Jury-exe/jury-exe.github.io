@@ -739,12 +739,12 @@ button {
 
 .timeline-mini-card span:last-child,
 .timeline-mini-card > span:only-child {
-  grid-column: 1 / -1;
+  grid-column: 2;
   align-self: center;
   display: -webkit-box;
   overflow: hidden;
   overflow-wrap: anywhere;
-  padding: 0 10px;
+  padding: 0 8px 0 0;
   text-align: center;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -880,23 +880,26 @@ button {
 .workspace-string-layer path {
   fill: none;
   stroke: #b43731;
-  stroke-width: 3;
+  stroke-width: 3.5;
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
   opacity: 0.86;
-  filter: drop-shadow(0 1px 0 rgba(67, 23, 18, 0.34));
+  filter:
+    drop-shadow(2px 3px 0 rgba(31, 18, 10, 0.4))
+    drop-shadow(0 1px 0 rgba(255, 230, 190, 0.18));
   pointer-events: none;
 }
 
 .workspace-string-layer .workspace-string-preview {
   stroke-dasharray: 7 5;
   opacity: 0.68;
+  filter: drop-shadow(2px 2px 0 rgba(31, 18, 10, 0.34));
 }
 
 .workspace-string-layer .workspace-string-hit {
   stroke: transparent;
-  stroke-width: 18;
+  stroke-width: 30;
   opacity: 1;
   filter: none;
   cursor: pointer;
@@ -905,8 +908,11 @@ button {
 
 .workspace-string-layer .workspace-string-hit:focus-visible + path,
 .workspace-string-layer .workspace-string-hit:hover + path {
-  stroke-width: 5;
+  stroke-width: 6;
   opacity: 1;
+  filter:
+    drop-shadow(3px 4px 0 rgba(31, 18, 10, 0.44))
+    drop-shadow(0 1px 0 rgba(255, 230, 190, 0.18));
 }
 
 .desk-button {
@@ -938,8 +944,29 @@ button {
   cursor: grab;
   touch-action: none;
   user-select: none;
-  filter: drop-shadow(0 12px 10px rgba(40, 24, 12, 0.34)) drop-shadow(0 2px 1px rgba(20, 12, 6, 0.26));
+  box-shadow:
+    7px 8px 0 rgba(34, 20, 10, 0.42),
+    2px 2px 0 rgba(20, 12, 6, 0.28);
   will-change: transform;
+}
+
+.workspace-piece-shadow {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.workspace-piece-shadow--timeline {
+  width: 190px;
+  height: 70px;
+  background: rgba(34, 20, 10, 0.48);
+  transform: translate(8px, 9px);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 190 70'%3E%3Cpath fill='black' d='M8 0h75l12 7 12-7h75c4.5 0 8 3.5 8 8v47c0 4.5-3.5 8-8 8h-75L95 70 83 63H8c-4.5 0-8-3.5-8-8V8c0-4.5 3.5-8 8-8z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 190 70'%3E%3Cpath fill='black' d='M8 0h75l12 7 12-7h75c4.5 0 8 3.5 8 8v47c0 4.5-3.5 8-8 8h-75L95 70 83 63H8c-4.5 0-8-3.5-8-8V8c0-4.5 3.5-8 8-8z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+
+.workspace-piece-shadow--dragging {
+  z-index: 2;
 }
 
 .source-drag-preview {
@@ -947,56 +974,38 @@ button {
   position: fixed;
   z-index: 100;
   width: 190px;
-  min-height: 74px;
-  display: grid;
-  align-content: center;
-  padding: 16px 18px 14px;
   pointer-events: none;
-  overflow: hidden;
-  transform: translate(-50%, -50%) rotate(-1deg);
-  border: 1px solid var(--edge-lit);
-  border-radius: 6px;
-  background:
-    repeating-linear-gradient(0deg, transparent 0 24px, rgba(139, 111, 70, 0.1) 24px 25px),
-    linear-gradient(135deg, rgba(255, 255, 255, 0.34), transparent 48%),
-    linear-gradient(180deg, color-mix(in srgb, var(--piece-bg), #fff 6%), color-mix(in srgb, var(--piece-bg), #000 8%));
-  color: var(--ink);
+  transform: translate(-50%, -50%);
   opacity: 0.9;
-  filter: drop-shadow(0 16px 18px rgba(39, 22, 10, 0.34));
 }
 
 .source-drag-preview--droppable {
   opacity: 0.98;
-  transform: translate(-50%, -50%) rotate(0.75deg) scale(1.03);
+  border-color: var(--hover);
 }
 
 .source-drag-preview--timeline {
   height: 70px;
   min-height: 70px;
-  padding: 18px 18px 14px 22px;
-  background:
-    linear-gradient(90deg, var(--timeline-yellow) 0 10px, transparent 10px),
-    linear-gradient(135deg, rgba(255, 255, 255, 0.34), transparent 48%),
-    linear-gradient(180deg, color-mix(in srgb, var(--paper-3), #fff 7%), color-mix(in srgb, var(--paper-3), #000 8%));
-  border: 0;
-  border-radius: 0;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 190 70'%3E%3Cpath fill='black' d='M8 0h75l12 7 12-7h75c4.5 0 8 3.5 8 8v47c0 4.5-3.5 8-8 8h-75L95 70 83 63H8c-4.5 0-8-3.5-8-8V8c0-4.5 3.5-8 8-8z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 190 70'%3E%3Cpath fill='black' d='M8 0h75l12 7 12-7h75c4.5 0 8 3.5 8 8v47c0 4.5-3.5 8-8 8h-75L95 70 83 63H8c-4.5 0-8-3.5-8-8V8c0-4.5 3.5-8 8-8z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  place-items: center;
+  padding: 18px;
+  text-align: center;
+  box-shadow: none;
+}
+
+.source-drag-preview-shadow {
+  position: fixed;
+  z-index: 99;
+  transform: translate(calc(-50% + 8px), calc(-50% + 9px));
 }
 
 .source-drag-preview--evidence-object {
-  grid-template-columns: 46px minmax(0, 1fr);
-  column-gap: 12px;
-  align-items: center;
-  padding: 11px 18px 11px 14px;
-  border-radius: 0;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.34), transparent 48%),
-    linear-gradient(180deg, color-mix(in srgb, var(--paper-3), #fff 7%), color-mix(in srgb, var(--paper-3), #000 8%));
+  width: 240px;
 }
 
 .source-drag-preview h3 {
   margin: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1005,7 +1014,7 @@ button {
 }
 
 .source-drag-preview--evidence-object h3 {
-  grid-column: 2;
+  grid-column: 1;
 }
 
 .workspace-piece::before {
@@ -1047,7 +1056,11 @@ button {
 .workspace-piece:active,
 .workspace-piece--dragging {
   cursor: grabbing;
-  z-index: 2;
+  z-index: 3;
+}
+
+.workspace-piece.source-drag-preview {
+  z-index: 100;
 }
 
 .workspace-piece--timeline {
@@ -1065,6 +1078,7 @@ button {
     linear-gradient(180deg, color-mix(in srgb, var(--paper-3), #fff 7%), color-mix(in srgb, var(--paper-3), #000 8%));
   border: 0;
   border-radius: 0;
+  box-shadow: none;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 190 70'%3E%3Cpath fill='black' d='M8 0h75l12 7 12-7h75c4.5 0 8 3.5 8 8v47c0 4.5-3.5 8-8 8h-75L95 70 83 63H8c-4.5 0-8-3.5-8-8V8c0-4.5 3.5-8 8-8z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 190 70'%3E%3Cpath fill='black' d='M8 0h75l12 7 12-7h75c4.5 0 8 3.5 8 8v47c0 4.5-3.5 8-8 8h-75L95 70 83 63H8c-4.5 0-8-3.5-8-8V8c0-4.5 3.5-8 8-8z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
 }
@@ -1078,7 +1092,7 @@ button {
 }
 
 .workspace-piece--evidence-object {
-  width: min(300px, calc(100% - 56px));
+  width: min(240px, calc(100% - 56px));
   min-height: 0;
   grid-template-columns: minmax(0, 1fr) 26px;
   grid-template-rows: 30px;

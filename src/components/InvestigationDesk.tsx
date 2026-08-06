@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { flushSync } from "react-dom";
 import type {
@@ -69,12 +69,12 @@ interface ChatMessage {
 
 const timePattern = /\b(?:\d{1,2}:\d{2}(?:\s?[AP]M)?|~\d{1,2}:\d{2}|\d{1,2}:\d{2}[\u2013-]\d{1,2}:\d{2})\b/;
 const WORKSPACE_MARGIN = 28;
-const TIMELINE_START: Point = { x: 288, y: 14 };
 const TIMELINE_PIECE_SIZE: Size = { width: 190, height: 70 };
-const EVIDENCE_PIECE_SIZE: Size = { width: 300, height: 62 };
+const EVIDENCE_PIECE_SIZE: Size = { width: 240, height: 48 };
 const SNAP_DISTANCE = 30;
 const JIGSAW_CONNECTOR_DEPTH = 7;
 const MAX_EVIDENCE_PIECES_PER_SCENE = 6;
+const STRING_SAG = 24;
 
 interface Point {
   x: number;
@@ -132,6 +132,7 @@ interface StringDragState {
 interface StringPreview {
   fromId: string;
   to: Point;
+  targetId?: string;
 }
 
 function firstTime(...texts: Array<string | undefined>): string | undefined {
@@ -190,32 +191,6 @@ function clampPieceToWorkspace(metrics: WorkspaceMetrics, point: Point, size: Si
     x: clamp(point.x, WORKSPACE_MARGIN, Math.max(WORKSPACE_MARGIN, metrics.width - size.width - WORKSPACE_MARGIN)),
     y: clamp(point.y, WORKSPACE_MARGIN, Math.max(WORKSPACE_MARGIN, metrics.height - size.height - WORKSPACE_MARGIN)),
   };
-}
-
-function piecesIntersect(a: Point, aSize: Size, b: Point, bSize: Size): boolean {
-  return a.x < b.x + bSize.width && a.x + aSize.width > b.x && a.y < b.y + bSize.height && a.y + aSize.height > b.y;
-}
-
-function intersectsPlacedPieces(point: Point, size: Size, pieces: PlacedPiece[]): boolean {
-  return pieces.some((piece) => piecesIntersect(point, size, piece, fallbackPieceSize(piece)));
-}
-
-function firstOpenTimelinePoint(pieces: PlacedPiece[], metrics?: WorkspaceMetrics): Point {
-  const size = TIMELINE_PIECE_SIZE;
-  const gap = 18;
-  const workspaceMetrics = metrics ?? fallbackWorkspaceMetrics();
-  const start = clampPieceToWorkspace(workspaceMetrics, TIMELINE_START, size);
-  const maxX = Math.max(start.x, workspaceMetrics.width - size.width - WORKSPACE_MARGIN);
-  const maxY = Math.max(start.y, workspaceMetrics.height - size.height - WORKSPACE_MARGIN);
-
-  for (let y = start.y; y <= maxY; y += size.height + gap) {
-    for (let x = start.x; x <= maxX; x += size.width + gap) {
-      const point = clampPieceToWorkspace(workspaceMetrics, { x, y }, size);
-      if (!intersectsPlacedPieces(point, size, pieces)) return point;
-    }
-  }
-
-  return start;
 }
 
 function fallbackWorkspaceMetrics(): WorkspaceMetrics {
@@ -333,11 +308,11 @@ export function InvestigationDesk() {
   const workspaceRef = useRef<HTMLElement | null>(null);
   const chatLogRef = useRef<HTMLDivElement | null>(null);
   const pieceRefs = useRef(new Map<string, HTMLElement>());
+  const pieceShadowRefs = useRef(new Map<string, HTMLElement>());
   const stringLineRefs = useRef(new Map<string, SVGPathElement>());
   const dragState = useRef<DragState | null>(null);
   const sourceDragState = useRef<SourceDragState | null>(null);
   const stringDragState = useRef<StringDragState | null>(null);
-  const suppressSourceClick = useRef(false);
   const moveFrame = useRef<number | null>(null);
   const pendingMove = useRef<{ points: Array<{ id: string; point: Point }> } | null>(null);
   const windowDragCleanup = useRef<(() => void) | null>(null);
@@ -564,22 +539,6 @@ export function InvestigationDesk() {
     });
   }
 
-  function placePiece(piece: DeskPiece) {
-    setPlaced((current) => {
-      if (current.some((item) => item.id === piece.id)) return current;
-      if (piece.kind === "timeline") {
-        const workspace = workspaceRef.current;
-        const metrics = workspace ? getWorkspaceMetrics(workspace) : undefined;
-        return [...current, { ...piece, ...firstOpenTimelinePoint(current, metrics) }];
-      }
-
-      const evidenceCount = current.filter((item) => item.kind === "evidence").length;
-      const y = 28 + (evidenceCount % 5) * 88;
-      const x = 28 + Math.floor(evidenceCount / 5) * 336;
-      return [...current, { ...piece, x, y }];
-    });
-  }
-
   function placePieceAt(piece: DeskPiece, point: Point, metrics: WorkspaceMetrics) {
     setPlaced((current) => {
       if (current.some((item) => item.id === piece.id)) return current;
@@ -661,10 +620,6 @@ export function InvestigationDesk() {
           placePieceAt(drag.piece, pointInWorkspace(metrics, clientX, clientY), metrics);
         }
       }
-      suppressSourceClick.current = true;
-      window.setTimeout(() => {
-        suppressSourceClick.current = false;
-      }, 0);
     }
 
     sourceDragState.current = null;
@@ -710,6 +665,16 @@ export function InvestigationDesk() {
     };
   }
 
+  function registerPieceShadow(id: string) {
+    return (node: HTMLElement | null) => {
+      if (node) {
+        pieceShadowRefs.current.set(id, node);
+      } else {
+        pieceShadowRefs.current.delete(id);
+      }
+    };
+  }
+
   function registerStringLine(id: string) {
     return (node: SVGPathElement | null) => {
       if (node) {
@@ -732,9 +697,15 @@ export function InvestigationDesk() {
     if (!drag) return;
     for (const member of drag.members) {
       const node = pieceRefs.current.get(member.id);
-      if (!node) continue;
-      node.style.transform = "";
-      node.classList.remove("workspace-piece--dragging");
+      if (node) {
+        node.style.transform = "";
+        node.classList.remove("workspace-piece--dragging");
+      }
+      const shadow = pieceShadowRefs.current.get(member.id);
+      if (shadow) {
+        shadow.style.transform = "";
+        shadow.classList.remove("workspace-piece-shadow--dragging");
+      }
     }
   }
 
@@ -757,11 +728,9 @@ export function InvestigationDesk() {
   }
 
   function stringPath(from: Point, to: Point): string {
-    const distance = Math.hypot(to.x - from.x, to.y - from.y);
-    const sag = clamp(distance * 0.08, 8, 26);
     const control = {
       x: (from.x + to.x) / 2,
-      y: (from.y + to.y) / 2 + sag,
+      y: (from.y + to.y) / 2 + STRING_SAG,
     };
     return `M ${from.x} ${from.y} Q ${control.x} ${control.y} ${to.x} ${to.y}`;
   }
@@ -877,6 +846,7 @@ export function InvestigationDesk() {
     };
     for (const member of members) {
       pieceRefs.current.get(member.id)?.classList.add("workspace-piece--dragging");
+      pieceShadowRefs.current.get(member.id)?.classList.add("workspace-piece-shadow--dragging");
     }
     setPlaced((current) => [
       ...current.filter((item) => !groupIds.has(item.id)),
@@ -918,6 +888,8 @@ export function InvestigationDesk() {
         const deltaX = nextPoint.x - (drag.origin.x + member.offsetX);
         const deltaY = nextPoint.y - (drag.origin.y + member.offsetY);
         node.style.transform = `translate3d(${deltaX}px, ${deltaY}px, 0)`;
+        const shadow = pieceShadowRefs.current.get(member.id);
+        if (shadow) shadow.style.transform = `translate(8px, 9px) translate3d(${deltaX}px, ${deltaY}px, 0)`;
       }
       syncStringLines(pointsById);
     });
@@ -1012,7 +984,14 @@ export function InvestigationDesk() {
     const drag = stringDragState.current;
     const workspace = workspaceRef.current;
     if (!drag || drag.pointerId !== pointerId || !workspace) return;
-    setStringPreview({ fromId: drag.fromId, to: pointInWorkspace(getWorkspaceMetrics(workspace), clientX, clientY) });
+    const targetId = pieceIdAtClientPoint(clientX, clientY, drag.fromId) ?? undefined;
+    const pointer = pointInWorkspace(getWorkspaceMetrics(workspace), clientX, clientY);
+    const targetPoint = targetId ? stringPoint(targetId) : null;
+    setStringPreview({
+      fromId: drag.fromId,
+      to: targetPoint ?? pointer,
+      targetId,
+    });
   }
 
   function finishStringDrag(pointerId: number, clientX: number, clientY: number) {
@@ -1156,11 +1135,7 @@ export function InvestigationDesk() {
                     onPointerCancel={cancelSourceDrag}
                     onClick={(event) => {
                       event.stopPropagation();
-                      if (suppressSourceClick.current) {
-                        event.preventDefault();
-                        return;
-                      }
-                      placePiece(piece);
+                      event.preventDefault();
                     }}
                     aria-label={`Add ${piece.kind === "evidence" ? "evidence" : "information"} ${piece.title}`}
                   >
@@ -1248,90 +1223,110 @@ export function InvestigationDesk() {
           {stringPreview ? (
             (() => {
               const from = stringPoint(stringPreview.fromId) ?? stringPreview.to;
-              return <path className="workspace-string-preview" d={stringPath(from, stringPreview.to)} />;
+              const to = stringPreview.targetId
+                ? (stringPoint(stringPreview.targetId) ?? stringPreview.to)
+                : stringPreview.to;
+              return <path className="workspace-string-preview" d={stringPath(from, to)} />;
             })()
           ) : null}
         </svg>
         {placed.map((piece) => (
-          <article
-            key={piece.id}
-            ref={registerPiece(piece.id)}
-            className={[
-              "workspace-piece",
-              `workspace-piece--${piece.kind}`,
-              piece.large ? "workspace-piece--evidence-object" : "",
-              expandedPieceIds.has(piece.id) ? "workspace-piece--expanded" : "",
-              stringStartId === piece.id ? "workspace-piece--string-start" : "",
-            ].filter(Boolean).join(" ")}
-            style={{ left: piece.x, top: piece.y }}
-            onPointerDown={(event) => {
-              if (event.shiftKey) {
-                event.stopPropagation();
-                beginStringDrag(event, piece.id);
-                return;
-              }
-              beginPieceDrag(event, piece);
-            }}
-            onPointerMove={movePiece}
-            onPointerUp={endPieceDrag}
-            onPointerCancel={endPieceDrag}
-          >
-            {piece.evidenceType && piece.kind !== "evidence" ? (
-              <span className="workspace-piece-object-icon" aria-hidden="true">
-                <EvidenceTypeIcon type={piece.evidenceType} />
-              </span>
+          <Fragment key={piece.id}>
+            {piece.kind === "timeline" ? (
+              <span
+                ref={registerPieceShadow(piece.id)}
+                className="workspace-piece-shadow workspace-piece-shadow--timeline"
+                style={{ left: piece.x, top: piece.y }}
+                aria-hidden="true"
+              />
             ) : null}
-            <h3>{piece.title}</h3>
-            <p>{piece.text}</p>
-            {piece.kind === "evidence" ? (
-              <button
-                className="workspace-piece-expand"
-                type="button"
-                aria-expanded={expandedPieceIds.has(piece.id)}
-                aria-label={`${expandedPieceIds.has(piece.id) ? "Collapse" : "Expand"} evidence ${piece.title}`}
-                title={expandedPieceIds.has(piece.id) ? "Collapse" : "Expand"}
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
+            <article
+              ref={registerPiece(piece.id)}
+              className={[
+                "workspace-piece",
+                `workspace-piece--${piece.kind}`,
+                piece.large ? "workspace-piece--evidence-object" : "",
+                expandedPieceIds.has(piece.id) ? "workspace-piece--expanded" : "",
+                stringStartId === piece.id ? "workspace-piece--string-start" : "",
+              ].filter(Boolean).join(" ")}
+              style={{ left: piece.x, top: piece.y }}
+              onPointerDown={(event) => {
+                if (event.shiftKey) {
                   event.stopPropagation();
-                  toggleExpandedPiece(piece.id);
-                }}
-              >
-                {expandedPieceIds.has(piece.id) ? "-" : "+"}
-              </button>
-            ) : null}
-            {piece.kind === "evidence" && expandedPieceIds.has(piece.id) ? (
-              <div className="workspace-piece-detail">
-                <p className="workspace-piece-summary">{piece.text}</p>
-                {piece.description ? <p>{piece.description}</p> : null}
-              </div>
-            ) : null}
-            {piece.speaker || piece.time ? (
-              <footer>
-                <span>{piece.speaker ?? "Record"}</span>
-                <span>{piece.time ?? "undated"}</span>
-              </footer>
-            ) : null}
-          </article>
+                  beginStringDrag(event, piece.id);
+                  return;
+                }
+                beginPieceDrag(event, piece);
+              }}
+              onPointerMove={movePiece}
+              onPointerUp={endPieceDrag}
+              onPointerCancel={endPieceDrag}
+            >
+              {piece.evidenceType && piece.kind !== "evidence" ? (
+                <span className="workspace-piece-object-icon" aria-hidden="true">
+                  <EvidenceTypeIcon type={piece.evidenceType} />
+                </span>
+              ) : null}
+              <h3>{piece.title}</h3>
+              <p>{piece.text}</p>
+              {piece.kind === "evidence" ? (
+                <button
+                  className="workspace-piece-expand"
+                  type="button"
+                  aria-expanded={expandedPieceIds.has(piece.id)}
+                  aria-label={`${expandedPieceIds.has(piece.id) ? "Collapse" : "Expand"} evidence ${piece.title}`}
+                  title={expandedPieceIds.has(piece.id) ? "Collapse" : "Expand"}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    toggleExpandedPiece(piece.id);
+                  }}
+                >
+                  {expandedPieceIds.has(piece.id) ? "-" : "+"}
+                </button>
+              ) : null}
+              {piece.kind === "evidence" && expandedPieceIds.has(piece.id) ? (
+                <div className="workspace-piece-detail">
+                  <p className="workspace-piece-summary">{piece.text}</p>
+                  {piece.description ? <p>{piece.description}</p> : null}
+                </div>
+              ) : null}
+              {piece.speaker || piece.time ? (
+                <footer>
+                  <span>{piece.speaker ?? "Record"}</span>
+                  <span>{piece.time ?? "undated"}</span>
+                </footer>
+              ) : null}
+            </article>
+          </Fragment>
         ))}
       </section>
       {sourceDragPreview ? (
-        <div
-          className={[
-            "source-drag-preview",
-            `source-drag-preview--${sourceDragPreview.piece.kind}`,
-            sourceDragPreview.piece.large ? "source-drag-preview--evidence-object" : "",
-            sourceDragPreview.canDrop ? "source-drag-preview--droppable" : "",
-          ].filter(Boolean).join(" ")}
-          style={{ left: sourceDragPreview.x, top: sourceDragPreview.y }}
-          aria-hidden="true"
-        >
-          {sourceDragPreview.piece.evidenceType ? (
-            <span className="workspace-piece-object-icon">
-              <EvidenceTypeIcon type={sourceDragPreview.piece.evidenceType} />
-            </span>
+        <>
+          {sourceDragPreview.piece.kind === "timeline" ? (
+            <span
+              className="workspace-piece-shadow workspace-piece-shadow--timeline source-drag-preview-shadow"
+              style={{ left: sourceDragPreview.x, top: sourceDragPreview.y }}
+              aria-hidden="true"
+            />
           ) : null}
-          <h3>{sourceDragPreview.piece.title}</h3>
-        </div>
+          <div
+            className={[
+              "workspace-piece",
+              `workspace-piece--${sourceDragPreview.piece.kind}`,
+              sourceDragPreview.piece.large ? "workspace-piece--evidence-object" : "",
+              "workspace-piece--dragging",
+              "source-drag-preview",
+              `source-drag-preview--${sourceDragPreview.piece.kind}`,
+              sourceDragPreview.piece.large ? "source-drag-preview--evidence-object" : "",
+              sourceDragPreview.canDrop ? "source-drag-preview--droppable" : "",
+            ].filter(Boolean).join(" ")}
+            style={{ left: sourceDragPreview.x, top: sourceDragPreview.y }}
+            aria-hidden="true"
+          >
+            <h3>{sourceDragPreview.piece.title}</h3>
+          </div>
+        </>
       ) : null}
     </section>
   );
