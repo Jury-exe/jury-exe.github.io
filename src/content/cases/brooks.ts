@@ -1061,7 +1061,7 @@ export const brooksCase: CaseFile = {
         },
         {
           speakerId: "char_judge",
-          text: "Finally, hold Shift and draw red string from each evidence object to its matching timeline piece.",
+          text: "Finally, drag from the red pin on each evidence object to its matching timeline piece to tie string between them.",
           requiresConnectionPairs: [
             { from: "ev_tutorial_1", to: "gptl_tutorial_a" },
             { from: "ev_tutorial_2", to: "gptl_tutorial_b" },
@@ -1117,7 +1117,7 @@ export const brooksCase: CaseFile = {
         },
       ],
       puzzle:
-        "1. Put the timeline together in order: A, then B, then C.\n2. Place Evidence 1, 2, and 3.\n3. Draw red string from each evidence object to its matching timeline piece.",
+        "1. Put the timeline together in order: A, then B, then C.\n2. Place Evidence 1, 2, and 3.\n3. Drag from an object's red pin to another piece to tie red string between them.",
       deduction:
         "A timeline records what evidence establishes. Red string records why two pieces matter together. Neither turns an accusation into proof.",
     },

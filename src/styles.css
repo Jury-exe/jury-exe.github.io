@@ -54,6 +54,19 @@
   --r-card: 12px;
   --r-sm: 4px;
 
+  /* The timeline-piece silhouette, authored once at the exact pixel size of the piece so the
+     tab and the notch are never stretched out of register. The board (206×92) has a body 84
+     tall and an 8px tab below it; JIGSAW_CONNECTOR_DEPTH in InvestigationDesk.tsx is that 8,
+     and the stacking pitch (height − depth = 84) is what drops a tab into the next notch. The
+     transcript chip (168×52) is the same shape at chip scale, so the shape means the same
+     thing in both places. Change one and you must change its partner. */
+  --jigsaw-mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 206 92'%3E%3Cpath fill='black' d='M8 0h82l13 8 13-8h82a8 8 0 0 1 8 8v68a8 8 0 0 1-8 8h-82l-13 8-13-8H8a8 8 0 0 1-8-8V8a8 8 0 0 1 8-8z'/%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
+  --jigsaw-mask-sm:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 168 62'%3E%3Cpath fill='black' d='M6 0h67l11 7 11-7h67a6 6 0 0 1 6 6v43a6 6 0 0 1-6 6H95l-11 7-11-7H6a6 6 0 0 1-6-6V6a6 6 0 0 1 6-6z'/%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
+
   /* Motion (§8.9): 150–200ms ease-out for state, 300ms for panels. No bounce/elastic. */
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
   --t-state: 170ms;
@@ -308,20 +321,39 @@ button {
 
 /* ---------------------------------------------------------------- investigation desk */
 
+/* The desk is two resizable halves. `--board-fraction` is owned by InvestigationDesk (drag the
+   splitter, or arrow-key it) and is the ONLY thing that decides the split: everything the board
+   gives up goes to the left column, and the 3D render grows with it because `.scene-panel` is
+   sized by aspect ratio rather than a fixed viewport slice. No pixel is left over. */
 .investigation {
+  --board-fraction: 0.44;
   position: relative;
   z-index: 2;
   height: 100%;
   display: grid;
-  grid-template-columns: minmax(320px, 34vw) minmax(480px, 1fr);
-  grid-template-rows: minmax(245px, 38vh) minmax(0, 1fr);
-  column-gap: 12px;
+  grid-template-columns:
+    minmax(0, 1fr)
+    12px
+    clamp(260px, calc(var(--board-fraction) * 100%), 72%);
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: 0;
   row-gap: 0;
   padding: 12px;
   background-color: var(--desk-brown);
   background-image:
     linear-gradient(180deg, rgba(255, 235, 198, 0.06), rgba(37, 24, 17, 0.08));
   isolation: isolate;
+}
+
+/* While the splitter is dragging, nothing on the desk should select or hit-test. */
+.investigation--resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.investigation--resizing .scene-panel,
+.investigation--resizing .workspace {
+  pointer-events: none;
 }
 
 .scene-panel,
@@ -332,13 +364,56 @@ button {
   box-shadow: 0 10px 22px rgba(46, 25, 9, 0.16);
 }
 
+/* Aspect-ratio sized rather than `38vh` sized: widening the column (by shrinking the board)
+   has to make the render bigger in BOTH axes, or the space it reclaims turns into dead
+   letterbox. The caps keep it from eating the dialogue on very wide desks. */
 .scene-panel {
   position: relative;
   grid-column: 1;
   grid-row: 1;
   overflow: hidden;
-  min-height: 0;
+  /* `width: 100%` has to be explicit: with a stretched width the aspect-ratio would size the
+     box itself and leave dead desk beside it once max-height bound. A definite width instead
+     makes the ratio drive the HEIGHT, and max-height only clips that — so the render always
+     spans the column and simply stops getting taller. */
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 190px;
+  max-height: 56vh;
   border-bottom-color: rgba(107, 76, 43, 0.18);
+}
+
+.desk-resizer {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  position: relative;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+}
+
+.desk-resizer-grip {
+  width: 4px;
+  height: clamp(40px, 14vh, 96px);
+  border-radius: 999px;
+  background: rgba(246, 210, 150, 0.28);
+  box-shadow: 0 0 0 1px rgba(31, 20, 12, 0.32);
+  transition: background var(--t-state) var(--ease), height var(--t-state) var(--ease);
+}
+
+.desk-resizer:hover .desk-resizer-grip,
+.desk-resizer:focus-visible .desk-resizer-grip,
+.investigation--resizing .desk-resizer-grip {
+  height: clamp(72px, 26vh, 180px);
+  background: var(--hover);
+}
+
+.desk-resizer:focus-visible {
+  outline: 2px solid var(--hover);
+  outline-offset: -2px;
 }
 
 .scene-panel .walk3d,
@@ -427,6 +502,7 @@ button {
 .script-header-actions {
   flex: none;
   display: flex;
+  align-items: center;
   gap: 6px;
 }
 
@@ -500,10 +576,10 @@ button {
 
 .chat-line {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) minmax(54px, 132px);
+  grid-template-columns: 34px minmax(0, 1fr) minmax(70px, 172px);
   gap: 10px;
   align-items: end;
-  max-width: min(680px, 96%);
+  max-width: min(720px, 96%);
 }
 
 .chat-line--current {
@@ -523,7 +599,7 @@ button {
 
 .chat-line--right {
   justify-self: end;
-  grid-template-columns: minmax(54px, 132px) minmax(0, 1fr) 34px;
+  grid-template-columns: minmax(70px, 172px) minmax(0, 1fr) 34px;
 }
 
 .chat-line--right .chat-avatar {
@@ -633,11 +709,15 @@ button {
   color: var(--stone);
 }
 
+/* Top-aligned on purpose: bottom alignment made the remaining chips jump downward every time
+   one was taken to the board, so the next drag started on empty space. */
 .chat-tools {
   display: grid;
+  align-content: start;
   gap: 6px;
   justify-items: center;
-  align-self: end;
+  align-self: start;
+  padding-top: 20px;
 }
 
 .chat-controls {
@@ -712,6 +792,13 @@ button {
   color: var(--ink-mid);
 }
 
+/* A disabled Next button with no explanation is the fastest way to strand a player, so when
+   Next is blocked this line says what is blocking it — and looks like an instruction. */
+.chat-controls .task-progress--blocked {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
 .flag-pin,
 .timeline-mini-card,
 .desk-button,
@@ -733,30 +820,39 @@ button {
   font-weight: 900;
 }
 
+/* The two kinds of piece are taught here, in the transcript, before they ever reach the board:
+   a notched yellow-spined card is a TIMELINE moment, a square blue-spined card is an EXHIBIT.
+   Same silhouettes, same colours, smaller — so nothing has to be relearned once it is placed. */
 .investigation .timeline-mini-card {
-  width: 126px;
-  height: 46px;
-  min-height: 46px;
+  width: 100%;
+  max-width: 168px;
+  height: 62px;
+  min-height: 62px;
   display: grid;
-  grid-template-columns: 8px minmax(0, 1fr);
-  gap: 8px;
-  align-items: stretch;
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: 2px;
   overflow: hidden;
   position: relative;
-  padding: 0 8px 0 0;
+  padding: 8px 12px 12px 18px;
   font-family: var(--doc);
   font-size: 0.58rem;
-  line-height: 1.05;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
   color: var(--ink);
   background:
     linear-gradient(90deg, var(--timeline-yellow) 0 8px, transparent 8px),
-    linear-gradient(180deg, rgba(255, 250, 236, 0.82), rgba(231, 217, 191, 0.34)),
+    linear-gradient(180deg, rgba(255, 250, 236, 0.94), rgba(231, 217, 191, 0.5)),
     var(--paper-3);
-  border: 1px solid var(--edge-lit);
+  border: 0;
   border-radius: 0;
-  box-shadow: 0 3px 0 rgba(89, 58, 30, 0.18);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 126 46'%3E%3Cpath fill='black' d='M6 0h48l9 8 9-8h48c3 0 6 3 6 6v28c0 3-3 6-6 6H72l-9 6-9-6H6c-3 0-6-3-6-6V6c0-3 3-6 6-6z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 126 46'%3E%3Cpath fill='black' d='M6 0h48l9 8 9-8h48c3 0 6 3 6 6v28c0 3-3 6-6 6H72l-9 6-9-6H6c-3 0-6-3-6-6V6c0-3 3-6 6-6z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  cursor: grab;
+  touch-action: none;
+  filter: drop-shadow(0 3px 4px rgba(69, 40, 17, 0.26));
+  transition: transform var(--t-state) var(--ease), filter var(--t-state) var(--ease);
+  -webkit-mask: var(--jigsaw-mask-sm);
+  mask: var(--jigsaw-mask-sm);
 }
 
 .investigation .timeline-mini-card::before,
@@ -764,17 +860,26 @@ button {
   display: none;
 }
 
+.timeline-mini-card-time {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.52rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #6d4c12;
+}
+
 .timeline-mini-card span:last-child,
 .timeline-mini-card > span:only-child {
-  grid-column: 1 / -1;
   align-self: center;
   display: -webkit-box;
   overflow: hidden;
   overflow-wrap: anywhere;
-  padding: 0 10px;
-  text-align: center;
+  font-weight: 600;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
 }
 
 .timeline-list {
@@ -787,34 +892,32 @@ button {
 }
 
 .evidence-mini-object {
-  flex: 0 0 128px;
-  width: 128px;
-  min-height: 44px;
+  width: 100%;
+  max-width: 168px;
+  min-height: 46px;
   display: grid;
-  grid-template-columns: 8px minmax(0, 1fr);
+  grid-template-columns: 32px minmax(0, 1fr);
   gap: 8px;
   align-items: stretch;
-  padding: 0 8px 0 0;
-  border-radius: 6px;
+  padding: 0 9px 0 0;
   text-align: left;
-  font-size: 0.58rem;
+  font-size: 0.6rem;
   font-family: var(--doc);
-  line-height: 1.05;
-  cursor: pointer;
-  box-shadow: 0 3px 0 rgba(89, 58, 30, 0.18);
-}
-
-.evidence-mini-object {
-  grid-template-columns: 34px minmax(0, 1fr);
+  font-weight: 700;
+  line-height: 1.15;
+  cursor: grab;
+  touch-action: none;
   border-radius: 0;
+  border-left: 4px solid var(--evidence-blue);
+  box-shadow: 0 3px 4px rgba(69, 40, 17, 0.26);
+  transition: transform var(--t-state) var(--ease), box-shadow var(--t-state) var(--ease);
   background:
     linear-gradient(135deg, rgba(255, 255, 255, 0.48), transparent 48%),
     linear-gradient(180deg, color-mix(in srgb, var(--paper-3), #fff 8%), color-mix(in srgb, var(--paper-3), #000 10%));
 }
 
 .chat-tools .evidence-mini-object--inline {
-  width: 126px;
-  min-height: 40px;
+  min-height: 46px;
 }
 
 .evidence-mini-object span:last-child {
@@ -823,7 +926,7 @@ button {
   overflow-wrap: anywhere;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
 }
 
 .evidence-mini-object-icon {
@@ -841,10 +944,24 @@ button {
   height: 19px;
 }
 
-.evidence-mini-object:hover,
-.investigation .timeline-mini-card:hover,
+/* Lift on hover: these are objects you pick up, and nothing else in the transcript moves. */
+.evidence-mini-object:hover {
+  transform: translateY(-2px);
+  border-color: var(--hover);
+  box-shadow: 0 7px 10px rgba(69, 40, 17, 0.3);
+}
+
+.investigation .timeline-mini-card:hover {
+  transform: translateY(-2px);
+  filter: drop-shadow(0 7px 8px rgba(69, 40, 17, 0.3));
+}
+
+.evidence-mini-object:active,
+.investigation .timeline-mini-card:active {
+  cursor: grabbing;
+}
+
 .flag-pin:hover,
-.workspace-flag-button:hover,
 .desk-button:hover {
   border-color: var(--hover);
 }
@@ -853,9 +970,22 @@ button {
   background: var(--evidence-blue);
 }
 
+/* ---------------------------------------------------------------- the evidence board
+
+   The board is the one surface the player *makes* something on, so it is held to a higher bar
+   than the read-only panels: every object on it states what it is, every control says what it
+   does, and the board itself says what the scene is asking for. Two piece kinds, taught by
+   silhouette and by a single spine colour each:
+
+     · TIMELINE  — notched jigsaw card, yellow spine. Snaps to its neighbours top-to-bottom.
+     · EXHIBIT   — square card, blue spine + type icon. Never snaps; carries a detail drawer.
+
+   Nothing here is verdict-coded (Art Bible §4.2 survives the reskin): the colours name the
+   KIND of record, never whether it helps or hurts the accused. */
+
 .workspace {
   position: relative;
-  grid-column: 2;
+  grid-column: 3;
   grid-row: 1 / 3;
   min-height: 0;
   overflow: hidden;
@@ -894,6 +1024,267 @@ button {
 
 .workspace > * {
   z-index: 1;
+}
+
+/* Sits in the board's top gutter (WORKSPACE_TOP_MARGIN in InvestigationDesk keeps pieces out
+   from under it). Two rows: the tools, and the checklist of what this scene wants. */
+.board-bar {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 10px;
+  z-index: 4;
+  display: grid;
+  gap: 7px;
+  padding: 0 4px;
+  font-family: var(--doc);
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 238, 205, 0.62);
+  pointer-events: none;
+}
+
+.board-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.board-bar-title {
+  color: rgba(255, 238, 205, 0.88);
+  font-weight: 800;
+}
+
+.board-bar-count {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-bar-button {
+  flex: none;
+  pointer-events: auto;
+  padding: 4px 9px;
+  border: 1px solid rgba(246, 210, 150, 0.34);
+  background: rgba(28, 18, 11, 0.42);
+  color: rgba(255, 238, 205, 0.9);
+  font-family: var(--doc);
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color var(--t-state) var(--ease), color var(--t-state) var(--ease);
+}
+
+.board-bar-button:hover:not(:disabled) {
+  border-color: rgba(255, 214, 132, 0.9);
+  color: #ffe6bd;
+}
+
+.board-bar-button--active {
+  border-color: rgba(255, 214, 132, 0.92);
+  background: rgba(216, 169, 40, 0.22);
+  color: #fff1cf;
+}
+
+.board-bar-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* The checklist. Everything else on this screen is fiction; this is the one place that says,
+   literally, what the scene is waiting for — and it is the reason a stuck player gets unstuck. */
+.board-objectives {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: auto;
+}
+
+.board-objective {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 9px 3px 5px;
+  border: 1px solid rgba(246, 210, 150, 0.26);
+  background: rgba(28, 18, 11, 0.4);
+  color: rgba(255, 238, 205, 0.82);
+  font-size: 0.57rem;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  cursor: help;
+}
+
+.board-objective-mark {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(246, 210, 150, 0.44);
+  font-size: 0.56rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.board-objective-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-objective--done {
+  border-color: rgba(160, 196, 138, 0.5);
+  color: rgba(213, 236, 199, 0.9);
+}
+
+.board-objective--done .board-objective-mark {
+  border-color: rgba(160, 196, 138, 0.7);
+  background: rgba(101, 120, 88, 0.5);
+  color: #eaf6e2;
+}
+
+.board-objective--done .board-objective-label {
+  text-decoration: line-through;
+  text-decoration-color: rgba(213, 236, 199, 0.5);
+}
+
+/* Transient sentence from the board about something it just did to itself (kept pieces,
+   cleared, armed a string). Never a modal: the board never blocks the hand holding a piece. */
+.board-notice {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 16px;
+  z-index: 5;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid rgba(246, 210, 150, 0.34);
+  border-left: 3px solid var(--timeline-yellow);
+  background: rgba(28, 18, 11, 0.86);
+  color: rgba(255, 240, 213, 0.94);
+  font-family: var(--doc);
+  font-size: 0.66rem;
+  line-height: 1.35;
+  pointer-events: none;
+  /* Slide only — never fade. A notice whose visibility depends on an animation finishing is a
+     notice that is invisible whenever the tab is throttled or animations are off. */
+  animation: board-notice-in 220ms var(--ease) both;
+}
+
+@keyframes board-notice-in {
+  from {
+    transform: translateY(8px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+/* The empty board. A brown rectangle teaches nothing, so the rectangle explains itself until
+   the first piece lands on it. */
+.board-dropzone {
+  position: absolute;
+  inset: calc(var(--board-top-margin, 82px) + 4px) 34px 34px;
+  z-index: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  pointer-events: none;
+  color: rgba(255, 240, 213, 0.8);
+}
+
+.board-dropzone-frame {
+  position: absolute;
+  inset: 0;
+  border: 2px dashed rgba(246, 210, 150, 0.3);
+}
+
+.board-dropzone strong {
+  font-family: var(--doc);
+  font-size: 0.9rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffe6bd;
+  text-shadow: 0 2px 10px rgba(24, 14, 7, 0.7);
+}
+
+.board-dropzone span:not(.board-dropzone-frame) {
+  max-width: 42ch;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  text-shadow: 0 2px 10px rgba(24, 14, 7, 0.7);
+}
+
+.workspace--drop-ready .board-dropzone-frame {
+  border-color: rgba(216, 169, 40, 0.7);
+}
+
+.board-help {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  top: var(--board-top-margin, 82px);
+  z-index: 6;
+  display: grid;
+  gap: 10px;
+  max-height: calc(100% - var(--board-top-margin, 82px) - 24px);
+  overflow-y: auto;
+  padding: 16px 18px 18px;
+  border: 1px solid rgba(246, 210, 150, 0.38);
+  background: rgba(24, 15, 9, 0.95);
+  color: rgba(255, 240, 213, 0.9);
+  box-shadow: 0 18px 40px rgba(20, 11, 5, 0.6);
+}
+
+.board-help h4 {
+  margin: 0;
+  font-family: var(--doc);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffe6bd;
+}
+
+.board-help ol {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.board-help strong {
+  color: #ffe6bd;
+}
+
+.board-help code {
+  padding: 0 4px;
+  border: 1px solid rgba(246, 210, 150, 0.3);
+  font-family: var(--doc);
+  font-size: 0.76rem;
+}
+
+.board-help p {
+  margin: 0;
+  font-size: 0.76rem;
+  color: rgba(255, 238, 205, 0.62);
+}
+
+.board-help .board-bar-button {
+  justify-self: start;
 }
 
 .workspace-string-layer {
@@ -943,131 +1334,43 @@ button {
   letter-spacing: 0.08em;
 }
 
+/* ------------------------------------------------------------------ placed pieces */
+
 .workspace-piece {
   --piece-bg: var(--paper-3);
   --piece-ink: var(--ink);
-  --piece-edge: rgba(25, 21, 16, 0.42);
+  --piece-spine: var(--evidence-blue);
   position: absolute;
-  width: 190px;
-  min-height: 78px;
+  width: 262px;
+  min-height: 84px;
   display: grid;
-  align-content: center;
-  padding: 16px 18px 14px;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: start;
+  gap: 5px;
+  padding: 9px 11px 11px;
   overflow: hidden;
   background:
-    repeating-linear-gradient(0deg, transparent 0 24px, rgba(139, 111, 70, 0.1) 24px 25px),
+    linear-gradient(90deg, var(--piece-spine) 0 4px, transparent 4px),
+    repeating-linear-gradient(0deg, transparent 0 24px, rgba(139, 111, 70, 0.09) 24px 25px),
     linear-gradient(135deg, rgba(255, 255, 255, 0.34), transparent 48%),
     linear-gradient(180deg, color-mix(in srgb, var(--piece-bg), #fff 6%), color-mix(in srgb, var(--piece-bg), #000 8%));
   color: var(--piece-ink);
   border: 1px solid var(--edge-lit);
-  border-radius: 6px;
+  border-radius: 3px;
   cursor: grab;
   touch-action: none;
   user-select: none;
-  filter: drop-shadow(0 10px 12px rgba(69, 40, 17, 0.28));
+  filter: drop-shadow(0 8px 11px rgba(69, 40, 17, 0.3));
   will-change: transform;
-}
-
-.source-drag-preview {
-  --piece-bg: var(--paper-3);
-  position: fixed;
-  z-index: 100;
-  width: 190px;
-  min-height: 74px;
-  display: grid;
-  align-content: center;
-  padding: 16px 18px 14px;
-  pointer-events: none;
-  overflow: hidden;
-  transform: translate(-50%, -50%) rotate(-1deg);
-  border: 1px solid var(--edge-lit);
-  border-radius: 6px;
-  background:
-    repeating-linear-gradient(0deg, transparent 0 24px, rgba(139, 111, 70, 0.1) 24px 25px),
-    linear-gradient(135deg, rgba(255, 255, 255, 0.34), transparent 48%),
-    linear-gradient(180deg, color-mix(in srgb, var(--piece-bg), #fff 6%), color-mix(in srgb, var(--piece-bg), #000 8%));
-  color: var(--ink);
-  opacity: 0.9;
-  filter: drop-shadow(0 16px 18px rgba(39, 22, 10, 0.34));
-}
-
-.source-drag-preview--droppable {
-  opacity: 0.98;
-  transform: translate(-50%, -50%) rotate(0.75deg) scale(1.03);
-}
-
-.source-drag-preview--timeline {
-  height: 70px;
-  min-height: 70px;
-  padding: 18px 18px 14px 22px;
-  background:
-    linear-gradient(90deg, var(--timeline-yellow) 0 10px, transparent 10px),
-    linear-gradient(135deg, rgba(255, 255, 255, 0.34), transparent 48%),
-    linear-gradient(180deg, color-mix(in srgb, var(--paper-3), #fff 7%), color-mix(in srgb, var(--paper-3), #000 8%));
-  border: 0;
-  border-radius: 0;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 190 70'%3E%3Cpath fill='black' d='M8 0h75l12 7 12-7h75c4.5 0 8 3.5 8 8v47c0 4.5-3.5 8-8 8h-75L95 70 83 63H8c-4.5 0-8-3.5-8-8V8c0-4.5 3.5-8 8-8z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 190 70'%3E%3Cpath fill='black' d='M8 0h75l12 7 12-7h75c4.5 0 8 3.5 8 8v47c0 4.5-3.5 8-8 8h-75L95 70 83 63H8c-4.5 0-8-3.5-8-8V8c0-4.5 3.5-8 8-8z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
-}
-
-.source-drag-preview--evidence-object {
-  grid-template-columns: 46px minmax(0, 1fr);
-  column-gap: 12px;
-  align-items: center;
-  padding: 11px 18px 11px 14px;
-  border-radius: 0;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.34), transparent 48%),
-    linear-gradient(180deg, color-mix(in srgb, var(--paper-3), #fff 7%), color-mix(in srgb, var(--paper-3), #000 8%));
-}
-
-.source-drag-preview h3 {
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.86rem;
-  line-height: 1.1;
-}
-
-.source-drag-preview--evidence-object h3 {
-  grid-column: 2;
-}
-
-.workspace-piece::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 5px;
-  z-index: 2;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 35% 32%, rgba(255, 220, 166, 0.96) 0 1.5px, transparent 1.8px),
-    linear-gradient(135deg, #c84f48, #7d221e);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.28),
-    0 2px 5px rgba(45, 23, 12, 0.34);
-  transform: translateX(-50%);
-}
-
-.workspace-piece::after {
-  content: "";
-  position: absolute;
-  left: 18px;
-  right: 18px;
-  top: -7px;
-  z-index: 1;
-  height: 16px;
-  background: rgba(238, 219, 174, 0.42);
-  border: 1px solid rgba(138, 101, 58, 0.18);
-  transform: rotate(-1.5deg);
 }
 
 .workspace-piece > * {
   position: relative;
   z-index: 1;
+}
+
+.workspace-piece:hover {
+  filter: drop-shadow(0 11px 14px rgba(69, 40, 17, 0.36));
 }
 
 .workspace-piece:active,
@@ -1076,167 +1379,237 @@ button {
   z-index: 2;
 }
 
+/* "Let go and it clicks in." Without this the jigsaw join is invisible until it has happened. */
+.workspace-piece--snapping {
+  filter: drop-shadow(0 0 0 rgba(216, 169, 40, 0.9)) drop-shadow(0 0 10px rgba(216, 169, 40, 0.85));
+}
+
+.workspace-piece-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.workspace-piece h3 {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--doc);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+}
+
+/* The card's actual content. Hiding this was why a placed piece read as a blank label with
+   controls glued to it — a board of headings is not a board you can reason from. */
+.workspace-piece p {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 0.74rem;
+  line-height: 1.34;
+  color: rgba(45, 37, 27, 0.86);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* ------------------------------------------------------------- timeline (jigsaw) piece */
+
 .workspace-piece--timeline {
-  width: 190px;
-  height: 70px;
-  min-height: 70px;
-  place-items: center;
-  padding: 18px;
-  text-align: center;
-  --piece-bg: var(--paper-3);
-  --piece-ink: var(--ink);
-  background:
-    linear-gradient(90deg, var(--timeline-yellow) 0 10px, transparent 10px),
-    linear-gradient(135deg, rgba(255, 255, 255, 0.34), transparent 48%),
-    linear-gradient(180deg, color-mix(in srgb, var(--paper-3), #fff 7%), color-mix(in srgb, var(--paper-3), #000 8%));
+  --piece-spine: var(--timeline-yellow);
+  width: 206px;
+  height: 92px;
+  min-height: 92px;
+  padding: 13px 12px 18px 16px;
+  text-align: left;
   border: 0;
   border-radius: 0;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 190 70'%3E%3Cpath fill='black' d='M8 0h75l12 7 12-7h75c4.5 0 8 3.5 8 8v47c0 4.5-3.5 8-8 8h-75L95 70 83 63H8c-4.5 0-8-3.5-8-8V8c0-4.5 3.5-8 8-8z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 190 70'%3E%3Cpath fill='black' d='M8 0h75l12 7 12-7h75c4.5 0 8 3.5 8 8v47c0 4.5-3.5 8-8 8h-75L95 70 83 63H8c-4.5 0-8-3.5-8-8V8c0-4.5 3.5-8 8-8z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  -webkit-mask: var(--jigsaw-mask);
+  mask: var(--jigsaw-mask);
 }
 
-.workspace-piece--timeline::before {
-  display: none;
+.workspace-piece--timeline h3 {
+  color: #6d4c12;
 }
 
-.workspace-piece--timeline::after {
-  display: none;
+.workspace-piece--timeline p {
+  -webkit-line-clamp: 2;
 }
+
+/* The lane word ("confirmed" / "uncertain") is the record's own status, printed like a stamp
+   in the corner rather than colour-coded — the board never decides what a fact means. */
+.workspace-piece-lane {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  font-family: var(--doc);
+  font-size: 0.5rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(69, 51, 24, 0.44);
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------- exhibit piece */
 
 .workspace-piece--evidence-object {
-  width: min(300px, calc(100% - 56px));
-  min-height: 0;
-  grid-template-columns: minmax(0, 1fr) 26px;
-  grid-template-rows: 30px;
-  column-gap: 8px;
-  row-gap: 0;
-  align-content: start;
-  align-items: center;
-  padding: 8px 10px 8px 12px;
-  --piece-bg: var(--paper-3);
-  --piece-ink: var(--ink);
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.34), transparent 48%),
-    linear-gradient(180deg, color-mix(in srgb, var(--paper-3), #fff 7%), color-mix(in srgb, var(--paper-3), #000 8%));
-  border-radius: 0;
+  width: min(262px, calc(100% - 40px));
 }
 
 .workspace-piece--evidence-object.workspace-piece--expanded {
-  grid-template-rows: 30px auto;
   z-index: 3;
 }
 
-.workspace-piece--evidence-object::before {
-  display: none;
-}
-
-.workspace-piece--evidence-object::after {
-  display: none;
-}
-
-.workspace-piece--evidence-object h3 {
-  grid-column: 1;
-  align-self: center;
-  min-height: 0;
-  font-size: 0.86rem;
-  line-height: 1.1;
-}
-
 .workspace-piece-object-icon {
-  grid-row: 1;
+  flex: none;
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 28px;
+  height: 28px;
   color: var(--evidence-blue);
   background:
     linear-gradient(180deg, rgba(255, 250, 236, 0.94), rgba(221, 204, 164, 0.44)),
     rgba(255, 248, 232, 0.82);
-  border: 1px solid rgba(78, 55, 31, 0.18);
+  border: 1px solid rgba(78, 55, 31, 0.2);
 }
 
 .workspace-piece-object-icon svg {
-  width: 26px;
-  height: 26px;
+  width: 18px;
+  height: 18px;
 }
 
 .workspace-piece--string-start {
-  outline: 3px solid rgba(180, 55, 49, 0.58);
+  outline: 3px solid rgba(180, 55, 49, 0.66);
   outline-offset: 3px;
 }
 
+/* While a connector is armed, every other piece is a valid other end — say so. */
+.workspace-piece--string-target {
+  outline: 2px dashed rgba(180, 55, 49, 0.46);
+  outline-offset: 3px;
+  cursor: cell;
+}
+
+/* ---------------------------------------------------------------- the piece toolbar
+
+   These three used to sit loose on the card, which is how a red string-pin ended up reading as
+   a stray dot someone had spilled on the paper, and how the × ended up half-eaten by the jigsaw
+   mask. They are now one bordered strip, inset well clear of the mask's notches, so the pin is
+   unmistakably a control that belongs to a row of controls. */
+.workspace-piece-actions {
+  flex: none;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border: 1px solid rgba(78, 55, 31, 0.24);
+  background: rgba(255, 250, 238, 0.9);
+}
+
+.workspace-piece-pin,
+.workspace-piece-expand,
 .workspace-piece-remove {
-  position: absolute;
-  right: 6px;
-  top: 6px;
-  z-index: 2;
+  flex: none;
+  display: grid;
+  place-items: center;
   width: 20px;
   height: 20px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--edge);
-  border-radius: 50%;
-  background: rgba(255, 248, 232, 0.86);
-  color: var(--ink);
-  font-family: var(--doc);
-  font-size: 0.62rem;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.workspace-piece-remove:hover {
-  border-color: var(--hover);
-  color: var(--hover);
-}
-
-.workspace-piece-expand {
-  grid-column: 2;
-  grid-row: 1;
-  align-self: center;
-  justify-self: end;
-  width: 24px;
-  height: 24px;
-  display: grid;
-  place-items: center;
   padding: 0;
-  border: 1px solid rgba(78, 55, 31, 0.28);
+  border: 0;
   border-radius: 0;
-  background: rgba(255, 248, 232, 0.88);
+  background: transparent;
   color: var(--ink);
   font-family: var(--doc);
-  font-size: 0.92rem;
+  font-size: 0.8rem;
   font-weight: 900;
   line-height: 1;
   cursor: pointer;
 }
 
-.workspace-piece-expand:hover {
-  border-color: var(--hover);
+.workspace-piece-expand:hover,
+.workspace-piece-remove:hover {
+  background: rgba(166, 95, 44, 0.16);
   color: var(--hover);
 }
 
-.workspace-piece h3 {
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.86rem;
-  line-height: 1.1;
+/* The string connector: a pushpin seen from above, with the thread crossing under it. Reads as
+   "something attaches here" at 20px, which a plain circle never did. Strings anchor to it. */
+.workspace-piece-pin {
+  position: relative;
+  cursor: crosshair;
+  touch-action: none;
 }
 
-.workspace-piece p {
-  display: none;
+.workspace-piece-pin::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 50%;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, #b43731 0 3px, transparent 3px 5px);
+  transform: translateY(-50%) rotate(-18deg);
+  opacity: 0.85;
 }
+
+.workspace-piece-pin-head {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid rgba(125, 34, 30, 0.7);
+  background:
+    radial-gradient(circle at 34% 30%, rgba(255, 224, 176, 0.98) 0 1.6px, transparent 2px),
+    linear-gradient(135deg, #c84f48, #7d221e);
+  box-shadow: 0 1px 2px rgba(45, 23, 12, 0.5);
+}
+
+.workspace-piece-pin:hover .workspace-piece-pin-head,
+.workspace-piece-pin[aria-pressed="true"] .workspace-piece-pin-head {
+  box-shadow: 0 0 0 3px rgba(180, 55, 49, 0.34);
+}
+
+/* Only while the scene is actually asking for a string. A permanent pulse is noise; a pulse
+   that appears exactly when the task appears is a pointer. */
+.workspace-piece-pin--hint .workspace-piece-pin-head {
+  animation: pin-hint 1.8s var(--ease) infinite;
+}
+
+@keyframes pin-hint {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(180, 55, 49, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(180, 55, 49, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-piece-pin--hint .workspace-piece-pin-head {
+    animation: none;
+    box-shadow: 0 0 0 3px rgba(180, 55, 49, 0.34);
+  }
+}
+
+/* ---------------------------------------------------------------- the detail drawer */
 
 .workspace-piece-detail {
   grid-column: 1 / -1;
   display: grid;
   gap: 8px;
-  margin: 8px -10px -8px -12px;
-  padding: 11px 12px 13px;
+  margin: 4px -11px -11px;
+  padding: 10px 12px 12px;
   background:
     repeating-linear-gradient(0deg, transparent 0 24px, rgba(139, 111, 70, 0.11) 24px 25px),
-    linear-gradient(180deg, rgba(255, 248, 232, 0.68), rgba(229, 213, 180, 0.32));
+    linear-gradient(180deg, rgba(255, 248, 232, 0.72), rgba(229, 213, 180, 0.36));
   border-top: 1px dashed rgba(78, 55, 31, 0.42);
   box-shadow: inset 0 9px 11px -12px rgba(38, 24, 12, 0.7);
   font-family: var(--doc);
@@ -1247,14 +1620,95 @@ button {
 .workspace-piece-detail p {
   display: block;
   margin: 0;
+  overflow: visible;
   font-size: 0.7rem;
   line-height: 1.42;
   color: var(--ink);
+  -webkit-line-clamp: none;
 }
 
-.workspace-piece-detail .workspace-piece-summary {
-  color: rgba(36, 26, 17, 0.78);
-  font-weight: 700;
+/* ---------------------------------------------------------------- the drag ghost */
+
+.source-drag-preview {
+  --piece-bg: var(--paper-3);
+  --piece-spine: var(--evidence-blue);
+  position: fixed;
+  z-index: 100;
+  width: 262px;
+  min-height: 84px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: start;
+  gap: 5px;
+  padding: 9px 11px 11px;
+  pointer-events: none;
+  overflow: hidden;
+  transform: translate(-50%, -50%) rotate(-1.5deg);
+  border: 1px solid var(--edge-lit);
+  border-radius: 3px;
+  background:
+    linear-gradient(90deg, var(--piece-spine) 0 4px, transparent 4px),
+    repeating-linear-gradient(0deg, transparent 0 24px, rgba(139, 111, 70, 0.09) 24px 25px),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.34), transparent 48%),
+    linear-gradient(180deg, color-mix(in srgb, var(--piece-bg), #fff 6%), color-mix(in srgb, var(--piece-bg), #000 8%));
+  color: var(--ink);
+  opacity: 0.9;
+  filter: drop-shadow(0 16px 18px rgba(39, 22, 10, 0.34));
+}
+
+.source-drag-preview .workspace-piece-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.source-drag-preview h3 {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--doc);
+  font-size: 0.74rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.source-drag-preview p {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 0.74rem;
+  line-height: 1.34;
+  color: rgba(45, 37, 27, 0.86);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* The ghost turns square-on and brightens the instant the board would accept it. */
+.source-drag-preview--droppable {
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(0deg) scale(1.03);
+  filter: drop-shadow(0 0 12px rgba(216, 169, 40, 0.55)) drop-shadow(0 16px 18px rgba(39, 22, 10, 0.34));
+}
+
+.source-drag-preview--timeline {
+  --piece-spine: var(--timeline-yellow);
+  width: 206px;
+  height: 92px;
+  min-height: 92px;
+  padding: 13px 12px 18px 16px;
+  border: 0;
+  border-radius: 0;
+  -webkit-mask: var(--jigsaw-mask);
+  mask: var(--jigsaw-mask);
+}
+
+.source-drag-preview--timeline p {
+  -webkit-line-clamp: 2;
 }
 
 .workspace-piece footer {
@@ -1293,51 +1747,71 @@ button {
   color: var(--stone);
 }
 
-.workspace-flag-dock {
-  position: absolute;
-  left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
-  z-index: 4;
-  display: flex;
-  justify-items: center;
-  gap: 8px;
-}
-
-.workspace-flag-button {
+/* The `!` tool. It used to float over the board as a bare glyph that vanished into the cork
+   the moment it was armed; it now lives beside the dialogue it actually acts on, carries a
+   label, and inverts to a solid fill when armed so the active state is unmistakable. */
+.flag-toggle {
   position: relative;
-  width: 42px;
-  height: 38px;
-  display: grid;
-  place-items: center;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
   border: 1px solid rgba(196, 122, 92, 0.58);
   background: #fff8e8;
   color: var(--warning);
   font-family: var(--doc);
-  font-weight: 900;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 800;
   cursor: pointer;
 }
 
-.workspace-flag-button[aria-pressed="true"] {
+.flag-toggle:hover {
   border-color: var(--hover);
-  background: rgba(166, 95, 44, 0.16);
   color: var(--hover);
-  box-shadow: 0 0 0 3px rgba(166, 95, 44, 0.14);
 }
 
-.workspace-flag-button span {
-  position: absolute;
-  right: -7px;
-  top: -7px;
-  min-width: 18px;
-  height: 18px;
+.flag-toggle-mark {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 0.62rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.flag-toggle--active {
+  border-color: #8f2e29;
+  background: #b43731;
+  color: #fff4dd;
+  box-shadow: 0 0 0 3px rgba(180, 55, 49, 0.2);
+}
+
+.flag-toggle--active:hover {
+  color: #fff4dd;
+  border-color: #8f2e29;
+}
+
+.flag-toggle-count {
+  min-width: 16px;
+  height: 16px;
   display: grid;
   place-items: center;
   padding: 0 4px;
-  border: 1px solid var(--paper-shadow);
+  border-radius: 999px;
   background: var(--warning);
   color: var(--on-accent);
-  font-size: 0.58rem;
+  font-size: 0.56rem;
+}
+
+.flag-toggle--active .flag-toggle-count {
+  background: #fff4dd;
+  color: #8f2e29;
 }
 
 .flag-popover {
@@ -1369,9 +1843,10 @@ button {
 }
 
 @media (max-width: 980px) {
+  /* One column: the splitter has nothing to split, so it is removed from the flow. */
   .investigation {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 220px 360px 520px;
+    grid-template-rows: auto 360px 520px;
     overflow-y: auto;
   }
 
@@ -1381,7 +1856,10 @@ button {
     grid-column: 1;
   }
 
-  .scene-panel { grid-row: 1; }
+  .scene-panel {
+    grid-row: 1;
+    max-height: 40vh;
+  }
   .intel-panel {
     grid-row: 2;
     display: grid;
@@ -1389,6 +1867,8 @@ button {
     grid-template-rows: auto auto minmax(0, 1fr);
   }
   .workspace { grid-row: 3; }
+
+  .desk-resizer { display: none; }
 }
 
 /* The scene scrolls on this inner layer so the environment backdrop behind it can stay put. */
@@ -3570,7 +4050,15 @@ button {
    page. Now the courtroom is the full viewport and everything else sits inside it, so the
    first thing you see is a room you are about to be seated in rather than a product page
    with a screenshot on it. The art is the layout; the menu is staged on top of it. */
+/* THE ONE THING TO KNOW ABOUT THIS SCREEN'S COLOUR:
+   the app palette is light (`--ink` is near-black brown on cream paper), but the title screen
+   is a dark room under a dark scrim. Inheriting `--ink` here painted the wordmark dark brown
+   on near-black and it effectively disappeared. Every text colour on this screen is therefore
+   declared locally, light-on-dark, and never inherited from the paper tokens. */
 .title {
+  --title-ink: #f6ead2;
+  --title-ink-mid: rgba(238, 226, 205, 0.82);
+  --title-ink-quiet: rgba(228, 214, 191, 0.66);
   position: relative;
   height: 100dvh;
   overflow: hidden;
@@ -3578,7 +4066,7 @@ button {
   place-items: center;
   padding: 40px 24px;
   text-align: center;
-  background: var(--paper);
+  background: #0f1216;
 }
 
 /* The same shaft of window light that falls across the stage, so the menu and the courtroom
@@ -3653,7 +4141,7 @@ button {
   font-size: 0.78rem;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--ink-mid);
+  color: var(--title-ink-quiet);
 }
 
 .wordmark h1 {
@@ -3662,7 +4150,12 @@ button {
   font-weight: 800;
   letter-spacing: 0.12em;
   line-height: 1.05;
-  color: var(--ink);
+  color: var(--title-ink);
+  /* The room behind the wordmark is not uniformly dark, so the type carries its own shadow
+     rather than trusting the scrim to be dark enough everywhere the letters land. */
+  text-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.55),
+    0 4px 24px rgba(0, 0, 0, 0.8);
 }
 
 .wordmark-sub {
@@ -3670,7 +4163,8 @@ button {
   font-family: var(--doc);
   font-size: 0.95rem;
   letter-spacing: 0.08em;
-  color: var(--court-blue);
+  color: var(--court-blue-light);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
 }
 
 .menu {
@@ -3697,20 +4191,37 @@ button {
 .menu-btn.btn--primary {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
 }
+/* The ghost tier is a transparent button, so on the dark title screen it has to carry light
+   text and a visible edge of its own — the paper-palette ghost was dark-on-dark here. */
 .menu-btn.btn--ghost {
   min-height: 44px;
+  border: 1px solid rgba(246, 234, 210, 0.34);
+  background: rgba(16, 19, 23, 0.42);
+  color: var(--title-ink-mid);
+}
+
+.menu-btn.btn--ghost:hover {
+  border-color: rgba(246, 234, 210, 0.72);
+  color: var(--title-ink);
 }
 /* The "new session" link is a housekeeping action, not part of the main choice — kept quiet and
    small so it never competes with "Take your seat". */
-.menu-btn--minor {
+.menu-btn--minor,
+.menu-btn.btn--ghost.menu-btn--minor {
   min-height: 34px;
   margin-top: 4px;
+  border-color: transparent;
+  background: transparent;
   font-size: 0.78rem;
   letter-spacing: 0.01em;
-  opacity: 0.62;
+  color: var(--title-ink-quiet);
+  opacity: 0.75;
   box-shadow: none;
 }
-.menu-btn--minor:hover {
+.menu-btn--minor:hover,
+.menu-btn.btn--ghost.menu-btn--minor:hover {
+  border-color: rgba(246, 234, 210, 0.3);
+  color: var(--title-ink);
   opacity: 1;
 }
 
@@ -3719,7 +4230,8 @@ button {
   margin: 16px auto 0;
   font-size: 0.92rem;
   line-height: 1.45;
-  color: var(--ink-mid);
+  color: var(--title-ink-mid);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
 }
 
 /* Sheet screens — credits, briefing. A single system-level card on the darker paper value. */
