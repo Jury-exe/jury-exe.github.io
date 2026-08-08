@@ -7,7 +7,6 @@ import { Credits } from "./Credits";
 import { HowToPlay } from "./HowToPlay";
 import { Onboarding } from "./onboarding/Onboarding";
 import { Shell } from "./Shell";
-import { StaticControl } from "./StaticControl";
 import { TitleScreen } from "./TitleScreen";
 
 /**
@@ -20,9 +19,12 @@ import { TitleScreen } from "./TitleScreen";
 // (`scene_cut_open` in brooks.ts), so Begin goes straight into the run — the standalone
 // OpeningCutscene said the same thing a second time over a different backdrop.
 //
-// `onboarding` (§1.2) sits BEFORE everything: consent + covariates + condition assignment must
-// happen before any data is collected. Once a consented session exists we skip straight to the
-// title, so a reload mid-study doesn't re-consent the participant.
+// `onboarding` (§4.3) sits BEFORE everything: the baseline covariates must be collected before
+// the run they are covariates for. Once a session exists we skip straight to the title, so a
+// reload mid-study doesn't re-ask the participant.
+//
+// There is only one arm now: everybody plays the game. The old content-matched static control
+// (§2.2) — the same case rendered as a plain read-through with a verdict box — is gone.
 type Screen = "onboarding" | "title" | "playing" | "credits" | "howto";
 
 /** Lets any component inside a run (such as the debrief) return to the menu without
@@ -36,8 +38,8 @@ export function useShellNav(): { returnToMenu: () => void } {
 }
 
 export function App({ caseFile }: { caseFile: CaseFile }) {
-  const consented = Boolean(getSession()?.meta.consentAt);
-  const [screen, setScreen] = useState<Screen>(STUDY_MODE && !consented ? "onboarding" : "title");
+  const onboarded = Boolean(getSession());
+  const [screen, setScreen] = useState<Screen>(STUDY_MODE && !onboarded ? "onboarding" : "title");
   // Bumped whenever we leave a run, so the next "Begin" remounts GameProvider on fresh state.
   const [runKey, setRunKey] = useState(0);
 
@@ -48,24 +50,12 @@ export function App({ caseFile }: { caseFile: CaseFile }) {
 
   const nav = useMemo(() => ({ returnToMenu }), [returnToMenu]);
 
-  // The static-control arm (§2.2) reads the same case facts and the same reasonable-doubt
-  // instruction as a non-interactive vignette. It isolates *interactivity* from *content* —
-  // without it, any effect is attributable to "we told them the rule", not to the game.
-  const condition = getSession()?.meta.condition ?? "game";
-
   const content = () => {
     if (screen === "onboarding") {
       return <Onboarding onDone={() => setScreen("title")} />;
     }
 
     if (screen === "playing") {
-      if (condition === "static_control") {
-        return (
-          <ShellNavContext.Provider value={nav}>
-            <StaticControl caseFile={caseFile} onDone={returnToMenu} />
-          </ShellNavContext.Provider>
-        );
-      }
       return (
         <ShellNavContext.Provider value={nav}>
           <GameProvider key={runKey} caseFile={caseFile}>
@@ -82,13 +72,13 @@ export function App({ caseFile }: { caseFile: CaseFile }) {
       <TitleScreen
         caseFile={caseFile}
         onBegin={() => {
-          logEvent("run.begin", { condition });
+          logEvent("run.begin");
           setScreen("playing");
         }}
         onHowTo={() => setScreen("howto")}
         onCredits={() => setScreen("credits")}
         onNewSession={
-          STUDY_MODE && consented
+          STUDY_MODE && onboarded
             ? () => {
                 clearSession();
                 setRunKey((k) => k + 1);

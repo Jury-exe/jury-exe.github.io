@@ -12,8 +12,13 @@
 
 export const APP_VERSION = "jury.exe/0.1";
 
-/** Experimental arm — assigned once at onboarding, logged, and never changed mid-run. */
-export type ExperimentCondition = "game" | "static_control" | "active_control";
+/**
+ * Experimental arm. Single-arm now: everyone plays the game. The counterbalanced
+ * `static_control` / `active_control` arms of §2.2 were cut along with the static-control
+ * screen, so nothing routes on this any more — it stays in the log so exported runs keep a
+ * self-describing shape.
+ */
+export type ExperimentCondition = "game";
 
 /**
  * Whether the objection clock actually ran. `prefers-reduced-motion` opens the window forever
@@ -54,8 +59,6 @@ export interface SessionMeta {
   participantId?: string;
   condition: ExperimentCondition;
   timingMode: TimingMode;
-  /** Set the moment informed consent is recorded — §1.2. Absent means not yet consented. */
-  consentAt?: number;
   startedAt: number;
   caseId?: string;
   covariates?: Covariates;
@@ -68,8 +71,6 @@ export interface TelemetrySession {
 }
 
 const STORAGE_KEY = "jury_exe_session";
-/** Round-robin cursor for counterbalanced condition assignment — §2.2. */
-const ARM_COUNTER_KEY = "jury_exe_arm_counter";
 
 /**
  * Optional network sink. Left null so the app is fully offline by default (the user's chosen
@@ -78,8 +79,6 @@ const ARM_COUNTER_KEY = "jury_exe_arm_counter";
  * blocked by a dropped request.
  */
 const POST_ENDPOINT: string | null = null;
-
-const CONDITIONS: ExperimentCondition[] = ["game", "static_control", "active_control"];
 
 function hasStorage(): boolean {
   try {
@@ -95,14 +94,6 @@ function uid(prefix: string): string {
       ? crypto.randomUUID()
       : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   return `${prefix}_${rand}`;
-}
-
-/** Counterbalanced assignment: cycle the arms in order so cells fill evenly across participants. */
-function nextCondition(): ExperimentCondition {
-  if (!hasStorage()) return CONDITIONS[0];
-  const n = Number(localStorage.getItem(ARM_COUNTER_KEY) ?? "0");
-  localStorage.setItem(ARM_COUNTER_KEY, String(n + 1));
-  return CONDITIONS[n % CONDITIONS.length];
 }
 
 let session: TelemetrySession | null = null;
@@ -136,15 +127,13 @@ export function getSession(): TelemetrySession | null {
 }
 
 /**
- * Begin a fresh study session. Assigns a counterbalanced condition unless one is forced,
- * detects the timing mode from the OS reduced-motion preference, and stamps consent time.
+ * Begin a fresh study session: mint a session id, record the baseline covariates, and detect
+ * the timing mode from the OS reduced-motion preference.
  */
 export function beginSession(opts: {
   covariates?: Covariates;
-  condition?: ExperimentCondition;
   participantId?: string;
-  consented: boolean;
-}): TelemetrySession {
+} = {}): TelemetrySession {
   const untimed =
     typeof window !== "undefined" &&
     typeof window.matchMedia === "function" &&
@@ -154,9 +143,8 @@ export function beginSession(opts: {
     meta: {
       sessionId: uid("s"),
       participantId: opts.participantId,
-      condition: opts.condition ?? nextCondition(),
+      condition: "game",
       timingMode: untimed ? "untimed" : "timed",
-      consentAt: opts.consented ? Date.now() : undefined,
       startedAt: Date.now(),
       covariates: opts.covariates,
       appVersion: APP_VERSION,
@@ -164,18 +152,14 @@ export function beginSession(opts: {
     events: [],
   };
   persist();
-  logEvent("session.begin", {
-    condition: session.meta.condition,
-    timingMode: session.meta.timingMode,
-  });
+  logEvent("session.begin", { timingMode: session.meta.timingMode });
   return session;
 }
 
 /**
- * Discard the current session so the next boot runs onboarding (consent + covariates) again.
- * Used by the "new session" affordance — a reload normally re-uses a consented session on purpose,
- * so this is the only sanctioned way back to the consent form without clearing storage by hand.
- * The arm counter is left intact so counterbalancing keeps advancing across participants.
+ * Discard the current session so the next boot runs onboarding (the baseline covariates) again.
+ * Used by the "new session" affordance — a reload normally re-uses the existing session on
+ * purpose, so this is the only sanctioned way back to onboarding without clearing storage by hand.
  */
 export function clearSession(): void {
   session = null;

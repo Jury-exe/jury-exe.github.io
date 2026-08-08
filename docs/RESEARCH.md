@@ -16,11 +16,11 @@ Cross-references use the section numbers from the audit (`§`).
 | Roadmap item | Status in code | Team still owns |
 |---|---|---|
 | §1.1 Telemetry / event logging | **Done** — `src/telemetry/telemetry.ts`, middleware in `store/GameContext.tsx`, export button on the debrief | Decide retention/hosting if the optional POST sink is enabled |
-| §1.2 Consent / IRB / session onboarding | **Done** — `components/onboarding/Onboarding.tsx`, gated before the title in `App.tsx` | Replace placeholder consent copy with the **IRB-approved** form |
+| §1.2 Consent / IRB / session onboarding | **Partly removed** — `components/onboarding/Onboarding.tsx` still collects covariates before the title, but the placeholder consent screen was deleted | Write the **IRB-approved** consent form and re-add it as the first onboarding step before fielding |
 | §1.3 Objection-clock instant-burn | **Done** — "witness sworn — begin" gate in `CrossExamination.tsx` | — |
 | §1.4 Guilt-correct case | **Scaffolded** — `content/cases/guilt.ts` (structure + vector rubric, playable, thin prose) | Author the prose to Brooks-level craft; playtest thresholds |
 | §2.1 Scalar → vector meter | **Engine done** — `adjustVector` Effect, `caseVectors` state, `structuredVerdict`, `verdictRubric` | Decide whether to migrate Brooks to vectors or keep it scalar |
-| §2.2 Control + transfer modules | **Scaffolded** — `StaticControl.tsx`, `content/cases/transfer.ts` | Author transfer prose; finalize the control script |
+| §2.2 Control + transfer modules | **Control removed** — `StaticControl.tsx` deleted; only `content/cases/transfer.ts` remains | Author transfer prose; rebuild a control arm if the RCT is actually run |
 | §2.3 Accessibility timer confound | **Done** — reduced-motion is now a logged `timingMode` condition | Treat `timingMode` as a covariate/exclusion in analysis |
 | §2.4 Doc drift | **Done** — `docs/DATA_MODEL.md` reconciled | — |
 | §3.1 Content/logic fixes | **Done** — Marcus Reed name, Evan assessment scene, dead `allowCredibilityRating` purged; reveal note added | Author the softened/unresolved reveal (see §2.1 below) |
@@ -62,19 +62,23 @@ is what protects against HARKing.
 
 ## 2. Design (§2.1, §2.2, §5.3)
 
-Randomized, between-subjects, pre-registered. Condition is assigned **in software** at onboarding
-by `beginSession()` using a counterbalanced round-robin (`jury_exe_arm_counter` in
-`localStorage`), stored on the session as `meta.condition`, and logged.
+> **Stale as of the single-arm cut.** The build now ships **one arm**: everybody plays the game.
+> The round-robin assignment, the `jury_exe_arm_counter` cursor, and the static-control screen
+> were all removed; `ExperimentCondition` is the single value `"game"` and nothing routes on it.
+> The design below is the plan to restore if the RCT is actually fielded.
 
-**Arms (`ExperimentCondition` in `telemetry.ts`):**
+Randomized, between-subjects, pre-registered. Condition would be assigned **in software** at
+onboarding, stored on the session as `meta.condition`, and logged.
 
-1. `game` — full Jury.exe.
+**Arms:**
+
+1. `game` — full Jury.exe. *(the only arm that exists today)*
 2. `static_control` — same case facts + the same reasonable-doubt instruction as a non-interactive
-   reading, then verdict + rationale. Rendered by `components/StaticControl.tsx`; it composes its
-   text from the `CaseFile` itself so it can never drift from the game's content.
+   reading, then verdict + rationale. **Removed** — it composed its text from the `CaseFile`, so it
+   can be rebuilt from `git log` (`components/StaticControl.tsx`) without re-authoring content.
 3. `active_control` — engagement-matched but off-construct (e.g. plain jury-instructions text, or
-   an unrelated task). **TEAM:** author this arm's content; a stub condition value exists but no
-   screen is wired yet. Distinguishes learning from time-on-task.
+   an unrelated task). **TEAM:** author this arm's content; no screen was ever wired.
+   Distinguishes learning from time-on-task.
 
 **Counterbalancing the stimulus (§5.5).** Present the guilt-correct case (`guilt.ts`) and Brooks
 in counterbalanced order across participants so verdict-direction is not confounded with the
@@ -104,8 +108,8 @@ alternative culprit. At least one case in the battery should leave the truth gen
 - **Transfer verdict-correctness** (primary): `content/cases/transfer.ts` — `transferAcquitCase`
   and `transferConvictCase`. Each is a short novel case with a `verdictRubric`. **TEAM:** author
   prose; keep each genuinely hinged on the standard.
-- **Justification quality**: free-text rationale, collected in the control arm today
-  (`control.rationale` event) and to be collected after each transfer verdict in all arms.
+- **Justification quality**: free-text rationale, to be collected after each transfer verdict.
+  Nothing collects one today — the control screen that logged `control.rationale` is gone.
   Blind-coded — §4.4.
 - **Knowledge instrument**: short burden-of-proof item set. **TEAM:** pilot and report Cronbach's α.
 - **Retention**: delayed re-test — §4.5.
@@ -116,14 +120,13 @@ Every reducer action is logged with a timestamp, sequence number, and the scene 
 
 | Event `type` | Payload | Purpose |
 |---|---|---|
-| `session.begin` | `{condition, timingMode}` | arm + timing assignment |
-| `run.begin` | `{condition}` | title → play |
+| `session.begin` | `{timingMode}` | timing assignment |
+| `run.begin` | — | title → play |
 | `scene.enter` | — (scene in `scene`) | pacing / sequence, POST batch boundary |
 | `objection.armed` | `{timingMode}` | ready-gate engaged (§1.3) |
 | `objection.present` | `{statementId, evidenceId, hit, timeToObjectMs}` | belief-revision timing & accuracy |
 | `objection.timeout` | `{statementId, catchable, windowMs}` | lines let stand |
 | `PRESENT_EVIDENCE` / `CHOOSE_OPTION` / `TAKE_LEAD` / `SUBMIT_VERDICT` / … | action fields | full decision trace |
-| `control.verdict` / `control.rationale` | `{verdict}` / `{text, length}` | static-control outcomes |
 
 `timeToObjectMs` is `null` under the untimed (reduced-motion) mode. **No event carries PII and
 none carries `caseFile.truth`** — the answer-key boundary that also protects the AI worker
@@ -192,11 +195,13 @@ Transformations / scoring: reverse-scored scale items; subscale means; blinded r
 ## Appendix B — Wiring the study battery (engineering checklist)
 
 1. Author prose for `guilt.ts`, `transfer.ts`, and the active-control screen.
-2. Add a post-run flow that presents both transfer cases (counterbalanced) + a rationale prompt,
-   logging verdicts/rationales in every arm (mirror `StaticControl`'s logging).
-3. Decide Brooks scalar-vs-vector; if migrating, replace its `adjustConfidence` with `adjustVector`
+2. Rebuild the control arm(s) and the software randomization removed in the single-arm cut.
+3. Add a post-run flow that presents both transfer cases (counterbalanced) + a rationale prompt,
+   logging verdicts/rationales in every arm.
+4. Decide Brooks scalar-vs-vector; if migrating, replace its `adjustConfidence` with `adjustVector`
    and add a `verdictRubric`.
-4. Swap placeholder consent + attitude items for the IRB/licensed versions.
-5. (Optional) stand up the Worker `/log` sink and set `POST_ENDPOINT`.
-6. Pre-register; run G\*Power; recruit to N.
+5. Re-add an IRB-approved consent step at the front of onboarding, and swap the placeholder
+   attitude items for a licensed instrument.
+6. (Optional) stand up the Worker `/log` sink and set `POST_ENDPOINT`.
+7. Pre-register; run G\*Power; recruit to N.
 ```

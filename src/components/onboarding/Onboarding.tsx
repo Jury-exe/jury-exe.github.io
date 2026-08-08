@@ -3,19 +3,21 @@ import { beginSession } from "../../telemetry/telemetry";
 import type { Covariates } from "../../telemetry/telemetry";
 
 /**
- * Onboarding — Roadmap §1.2 (consent / IRB / session assignment) + §4.3 (baseline covariates).
+ * Onboarding — Roadmap §4.3 (baseline covariates).
  *
- * Sits BEFORE the title screen. It records informed consent, gathers coarse demographic and
- * attitude covariates, and — via `beginSession` — mints a session id and assigns a
- * counterbalanced experimental condition. Nothing proceeds to the game until consent is given.
+ * Sits BEFORE the title screen: it gathers coarse demographic and attitude covariates and, via
+ * `beginSession`, mints the session id everything else logs against.
  *
- * The consent copy and the attitude items below are PLACEHOLDERS marked as such. Replace the
- * consent text with your IRB-approved form, and the attitude block with a licensed validated
+ * There is no consent gate here. The placeholder IRB form that used to open this flow was
+ * removed; if this is ever fielded as a real study, the approved consent form goes back in
+ * front of this screen rather than being reconstructed from the placeholder.
+ *
+ * The attitude items below are still PLACEHOLDERS — swap them for a licensed validated
  * instrument (e.g. the Revised Legal Attitudes Questionnaire) before fielding. See
  * docs/RESEARCH.md §4.3.
  */
 
-type Step = "consent" | "covariates" | "scales" | "done";
+type Step = "covariates" | "scales" | "done";
 
 const AGE_BANDS = ["18–24", "25–34", "35–44", "45–54", "55–64", "65+", "Prefer not to say"];
 const EDUCATION = [
@@ -42,8 +44,7 @@ const SCALE_ITEMS: { id: string; text: string; reverse?: boolean }[] = [
 const LIKERT = [1, 2, 3, 4, 5];
 
 export function Onboarding({ onDone }: { onDone: () => void }) {
-  const [step, setStep] = useState<Step>("consent");
-  const [consented, setConsented] = useState(false);
+  const [step, setStep] = useState<Step>("covariates");
 
   const [ageBand, setAgeBand] = useState<string>("");
   const [education, setEducation] = useState<string>("");
@@ -59,7 +60,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       legalTraining,
       scaleResponses,
     };
-    beginSession({ consented: true, covariates });
+    beginSession({ covariates });
     setStep("done");
     onDone();
   };
@@ -73,47 +74,6 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             <p className="sheet-phase">Research session · Jury.exe</p>
           </div>
         </header>
-
-        {step === "consent" && (
-          <div className="onboard-panel">
-            <p className="prompt">Informed consent</p>
-            <div className="onboard-consent">
-              <p>
-                <em>[PLACEHOLDER — replace with your IRB-approved consent form.]</em>
-              </p>
-              <p>
-                You are invited to take part in a research study on how people reason about
-                evidence and the standard of proof. You will play through an interactive courtroom
-                scenario and answer some questions. Participation is voluntary and you may stop at
-                any time.
-              </p>
-              <p>
-                The application records the choices you make and how long you take, tied only to a
-                random session code — not to your name. This scenario depicts a criminal trial,
-                including the possibility that an innocent person is convicted; if that framing is
-                distressing you may withdraw at any point.
-              </p>
-            </div>
-            <label className="onboard-check">
-              <input
-                type="checkbox"
-                checked={consented}
-                onChange={(e) => setConsented(e.target.checked)}
-              />
-              I have read the above and consent to take part.
-            </label>
-            <div className="actions actions--sticky">
-              <button
-                type="button"
-                className="btn btn--primary"
-                disabled={!consented}
-                onClick={() => setStep("covariates")}
-              >
-                Continue
-              </button>
-            </div>
-          </div>
-        )}
 
         {step === "covariates" && (
           <div className="onboard-panel">

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "sh -c 'wrangler dev --config worker/wrangler.toml & worker_pid=$!; trap \"kill $worker_pid 2>/dev/null\" EXIT INT TERM; vite --host 0.0.0.0'",
     "build": "npm run check && vite build",
+    "build:itch": "npm run check && vite build --base=./ --outDir dist-itch && rm -f itch-build.zip && cd dist-itch && zip -qr ../itch-build.zip . -x '.DS_Store' '*/.DS_Store'",
     "preview": "vite preview --host 0.0.0.0",
     "check": "tsc --noEmit && npm run worker:check",
     "worker:check": "tsc --noEmit -p worker/tsconfig.json",

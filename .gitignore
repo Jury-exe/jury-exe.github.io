@@ -1,5 +1,7 @@
 node_modules
 dist
+dist-itch
+itch-build.zip
 .env
 worker/.dev.vars
 worker/.dev.vars.*

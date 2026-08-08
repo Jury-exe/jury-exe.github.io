@@ -9,10 +9,14 @@ import type {
   GameplayConnectionTask,
   GameplayFlagTask,
   GameplayScriptScene,
+  RevealScene,
   Statement,
+  VerdictOption,
+  VerdictScene,
 } from "../types/case";
 import { MAX_GAMEPLAY_SCENES } from "../config";
 import { useGame } from "../store/GameContext";
+import { useShellNav } from "./App";
 import { SceneStage3D } from "./art/SceneStage3D";
 import { placeCourtroom } from "./art/seating";
 import { EvidenceTypeIcon } from "./Icon";
@@ -66,6 +70,10 @@ interface ChatMessage {
   requiresPlacedPieceIds?: string[];
   requiresTimelineOrderIds?: string[];
   requiresConnectionPairs?: GameplayConnectionPair[];
+  /** Board gestures the scene leaves open, in plain words. Never names which pieces pair up. */
+  boardTasks?: string[];
+  /** The scene's reading of itself. Rendered behind a disclosure, never shown unasked. */
+  deduction?: string;
 }
 
 const timePattern = /\b(?:\d{1,2}:\d{2}(?:\s?[AP]M)?|~\d{1,2}:\d{2}|\d{1,2}:\d{2}[–-]\d{1,2}:\d{2})\b/;
@@ -106,6 +114,8 @@ const BOARD_FRACTION_MAX = 0.68;
 const BOARD_FRACTION_DEFAULT = 0.44;
 const BOARD_FRACTION_STEP = 0.03;
 const BOARD_FRACTION_KEY = "jury.desk.boardFraction";
+/** Set once the player dismisses the instructions, so they open unprompted only on a first run. */
+const BOARD_HELP_SEEN_KEY = "jury.desk.boardHelpSeen";
 
 interface Point {
   x: number;
@@ -177,13 +187,41 @@ interface StringPreview {
 }
 
 /** One line of the board's checklist. The board is the only place that says, in plain words,
- *  what this scene is asking the player to do — everything else is flavour. */
+ *  what this scene is asking the player to do — everything else is flavour.
+ *
+ *  `detail` is a *method*, never an answer. The checklist tells the player which tool to reach
+ *  for; working out which pieces belong together is the game, so no objective may name the pair,
+ *  the order, or the line the scene is testing. */
 interface Objective {
   id: string;
   label: string;
   detail: string;
   done: boolean;
+  /** Only a `required` objective can hold the Continue button. Everything else is invitation. */
+  required: boolean;
 }
+
+/**
+ * What the desk is doing once the script runs out.
+ *
+ * The gameplay script ends on the verdict scene, which asks the player to complete a verdict
+ * sentence — and used to ask it with nothing on screen that could answer it and a Continue
+ * button wired to `scriptIndex + 1`, an index that does not exist. So the run dead-ended on its
+ * own closing instruction. These two stages are the rest of the trial: the sentence and the
+ * ballot, then the record — the case's authored `reveal` scene, which is where the truth was
+ * always meant to be told.
+ */
+type ClosingStage = "script" | "verdict" | "record";
+
+/** The player's own reading, in their words. Never scored, never compared to the answer key —
+ *  it is recorded as a juror note so the run's telemetry holds the reasoning behind the vote. */
+interface VerdictSentence {
+  strongest: string;
+  limitation: string;
+  unresolved: string;
+}
+
+const EMPTY_VERDICT_SENTENCE: VerdictSentence = { strongest: "", limitation: "", unresolved: "" };
 
 function firstTime(...texts: Array<string | undefined>): string | undefined {
   for (const text of texts) {
@@ -210,6 +248,23 @@ function readStoredBoardFraction(): number {
     /* Private-mode storage denials are not worth a crash. */
   }
   return BOARD_FRACTION_DEFAULT;
+}
+
+function hasSeenBoardHelp(): boolean {
+  try {
+    return window.localStorage.getItem(BOARD_HELP_SEEN_KEY) === "1";
+  } catch {
+    /* Storage denied — better to show the instructions again than to hide them forever. */
+    return false;
+  }
+}
+
+function markBoardHelpSeen() {
+  try {
+    window.localStorage.setItem(BOARD_HELP_SEEN_KEY, "1");
+  } catch {
+    /* Private-mode storage denials are not worth a crash. */
+  }
 }
 
 function getWorkspaceMetrics(workspace: HTMLElement): WorkspaceMetrics {
@@ -602,7 +657,8 @@ function connectionTasksForScene(scene: GameplayScriptScene): GameplayConnection
 }
 
 export function InvestigationDesk() {
-  const { caseFile, state } = useGame();
+  const { caseFile, state, dispatch } = useGame();
+  const { returnToMenu } = useShellNav();
   const scriptScenes = useMemo(
     () => (caseFile.gameplayScript ?? []).slice(0, MAX_GAMEPLAY_SCENES),
     [caseFile.gameplayScript],
@@ -619,8 +675,14 @@ export function InvestigationDesk() {
   const [resolvedMessageIds, setResolvedMessageIds] = useState<Set<string>>(() => new Set());
   const [boardFraction, setBoardFraction] = useState<number>(readStoredBoardFraction);
   const [isResizingBoard, setIsResizingBoard] = useState(false);
-  const [isBoardHelpOpen, setIsBoardHelpOpen] = useState(false);
+  /* A player who has never seen this board has no way to guess that cards are draggable, that
+     timeline cards notch together, or that the red dot is a pin. So the instructions are open the
+     first time and never again — dismissing them is what records that they were read. */
+  const [isBoardHelpOpen, setIsBoardHelpOpen] = useState(() => !hasSeenBoardHelp());
   const [boardNotice, setBoardNotice] = useState<string | null>(null);
+  const [closingStage, setClosingStage] = useState<ClosingStage>("script");
+  const [verdictSentence, setVerdictSentence] = useState<VerdictSentence>(EMPTY_VERDICT_SENTENCE);
+  const [verdictOption, setVerdictOption] = useState<VerdictOption | null>(null);
   /** Mirror of the measured toolbar height, published to CSS so the drop-zone and the help
    *  panel start below the toolbar rather than at a guessed offset. */
   const [boardTopMargin, setBoardTopMargin] = useState(WORKSPACE_TOP_MARGIN);
@@ -660,6 +722,32 @@ export function InvestigationDesk() {
     [caseFile.evidence],
   );
   const currentScript = scriptScenes[scriptIndex];
+  const isFinalScript = Boolean(currentScript) && scriptIndex >= scriptScenes.length - 1;
+  /* The ballot and the reveal are authored content (`scene_final_vote`, `scene_reveal` in
+     brooks.ts), not code. The desk replaced the scene router, so it reads them straight out of
+     the case file rather than re-stating the prompt or the truth in a component. */
+  const verdictScene = useMemo(
+    () => caseFile.scenes.find((scene): scene is VerdictScene => scene.type === "verdict"),
+    [caseFile.scenes],
+  );
+  const revealScene = useMemo(
+    () => caseFile.scenes.find((scene): scene is RevealScene => scene.type === "reveal"),
+    [caseFile.scenes],
+  );
+  /* A case that never authored a verdict scene still has to be finishable, so the ballot falls
+     back to the two votes a jury always has, cast against the first suspect on file. */
+  const verdictOptions = useMemo<VerdictOption[]>(() => {
+    if (verdictScene?.options.length) return verdictScene.options;
+    const suspectId = caseFile.suspects[0]?.id ?? "";
+    return [
+      { id: "opt_verdict_guilty", label: "Guilty", suspectId, verdict: "guilty" },
+      { id: "opt_verdict_not_guilty", label: "Not Guilty", suspectId, verdict: "not_guilty" },
+    ];
+  }, [caseFile.suspects, verdictScene]);
+  const defendantName = useMemo(() => {
+    const suspectId = verdictOptions[0]?.suspectId;
+    return caseFile.suspects.find((suspect) => suspect.id === suspectId)?.name ?? "the defendant";
+  }, [caseFile.suspects, verdictOptions]);
 
   const chat = useMemo<ChatMessage[]>(() => {
     if (currentScript) return makeScriptChat(currentScript, evidenceById, speakerById);
@@ -716,22 +804,34 @@ export function InvestigationDesk() {
   const connectionRelationship = connectionTask?.relationship;
   const flagTask = currentScript?.flagTask;
   const timelineOrderTask = currentScript?.timelineOrderTask;
-  const currentMessageHasFlag =
-    Boolean(
-      flagTask &&
-        currentMessage &&
-        currentMessage.reviewAnswer === "flag" &&
-        currentMessage.text.includes(flagTask.target),
-    );
-  const currentMessageIsClearReview = currentMessage?.reviewAnswer === "clear";
   const currentMessageIsActionBoard = Boolean(currentScript && currentMessage?.id === `${currentScript.id}_actions`);
   const currentMessageRequiresReview = Boolean(currentMessage?.requiresReview);
-  const requiredWorkspaceSourceIds = useMemo(
-    () => (currentScript ? requiredSourceIdsForScene(currentScript) : new Set<string>()),
+  /**
+   * Everything this scene *offers* the board — exhibits, timeline cards, both ends of every
+   * string. It drives the checklist and the "there is more here" prompt, but only the exhibits
+   * (below) can actually hold the player.
+   */
+  const sceneSourceIds = useMemo(
+    () => (currentScript ? sceneSourceIdsForScene(currentScript) : new Set<string>()),
+    [currentScript],
+  );
+  /**
+   * The one hard gate on the board, and deliberately the cheapest task on it: the exhibits this
+   * witness put into the record have to be on the board before the trial moves past them. One
+   * click per card, no deduction involved, and `blockedReason` names the missing ones outright.
+   *
+   * Ordering the timeline, tying string, and flagging a claim used to gate too, which meant a
+   * player who read the case differently from the author simply could not proceed. Those are
+   * now invitations: the checklist still asks for them, the board still records them, and
+   * nothing stops a player who leaves them undone.
+   */
+  const blockingSourceIds = useMemo(
+    () => new Set(currentScript?.requiredEvidenceIds ?? []),
     [currentScript],
   );
   const placedSourceIds = useMemo(() => new Set(placed.map((piece) => piece.sourceId)), [placed]);
-  const hasRequiredWorkspacePieces = [...requiredWorkspaceSourceIds].every((id) => placedSourceIds.has(id));
+  const missingBlockingSourceIds = [...blockingSourceIds].filter((id) => !placedSourceIds.has(id));
+  const hasRequiredWorkspacePieces = missingBlockingSourceIds.length === 0;
   const hasRequiredFlag = !flagTask || flags.some((flag) => flag.target === flagTask.target && flag.detail === flagTask.flag);
   const hasRequiredConnection = connectionTasks.every((task) => hasConnection(task, placed, stringConnections));
   const hasRequiredTimelineOrder = !timelineOrderTask || hasOrderedTimelineStack(timelineOrderTask.ids, placed);
@@ -741,73 +841,113 @@ export function InvestigationDesk() {
     (!currentMessage?.requiresTimelineOrderIds || hasOrderedTimelineStack(currentMessage.requiresTimelineOrderIds, placed)) &&
     (!currentMessage?.requiresConnectionPairs ||
       currentMessage.requiresConnectionPairs.every((pair) => hasConnection(pair, placed, stringConnections)));
-  const sceneTasksComplete =
-    hasRequiredWorkspacePieces &&
-    hasRequiredFlag &&
-    hasRequiredConnection &&
-    hasRequiredTimelineOrder;
+  /* Only the exhibits gate the *scene*. See `blockingSourceIds`. */
+  const sceneTasksComplete = hasRequiredWorkspacePieces;
+  /**
+   * The tutorial is the exception, and it holds the player a line at a time rather than at the
+   * end: its dialogue carries `requires…` asks because being walked through the gesture is the
+   * whole point of it. The checklist has to agree with that — a chip stamped "optional" next to a
+   * line that will not let you past is worse than no chip at all.
+   */
+  const lineGates = useMemo(() => {
+    return {
+      placement: chat.some((message) => message.requiresPlacedPieceIds?.length),
+      timeline: chat.some((message) => message.requiresTimelineOrderIds?.length),
+      connections: chat.some((message) => message.requiresConnectionPairs?.length),
+    };
+  }, [chat]);
   const sceneComplete = Boolean(currentScript) && visibleCount >= chat.length && sceneTasksComplete;
 
   /**
    * The scene's asks, in the order a player would do them, each with a plain-language label and
-   * a longer explanation for the help panel. Derived rather than authored so a content change
-   * can never leave the checklist lying about what the scene wants.
+   * a method for the help panel. Derived rather than authored so a content change can never
+   * leave the checklist lying about what the scene wants.
+   *
+   * Two rules hold here. First, `detail` explains the *tool*, never the answer — naming the pair
+   * a string belongs between, the order of the timeline, or the line worth flagging would hand
+   * the player the reading they are supposed to arrive at. Second, exactly one objective is
+   * `required`; the rest are things worth doing that will never hold the door shut.
    */
   const objectives = useMemo<Objective[]>(() => {
     if (!currentScript) return [];
-    const label = (sourceId: string) => sourceLabelForScene(currentScript, sourceId, evidenceById);
-    const required = [...requiredWorkspaceSourceIds];
-    const placedRequired = required.filter((id) => placedSourceIds.has(id)).length;
+    const exhibits = currentScript.requiredEvidenceIds;
+    const placedExhibits = exhibits.filter((id) => placedSourceIds.has(id)).length;
+    const extras = [...sceneSourceIds].filter((id) => !exhibits.includes(id));
+    const placedExtras = extras.filter((id) => placedSourceIds.has(id)).length;
     const connections = connectionTasks.filter((task) => hasConnection(task, placed, stringConnections)).length;
 
     return [
-      required.length
+      exhibits.length
         ? {
             id: "obj_place",
-            label: `Pin ${placedRequired}/${required.length} pieces to the board`,
-            detail: "Drag a card out of the transcript on the left and drop it anywhere on the board.",
-            done: placedRequired >= required.length,
+            label: `Pin ${placedExhibits}/${exhibits.length} exhibits to the board`,
+            detail:
+              "Click any card in the transcript on the left and it lands on the board — or drag it " +
+              "where you want it. These are the exhibits this witness put into the record, so the " +
+              "board has to hold them before the trial moves on.",
+            done: placedExhibits >= exhibits.length,
+            required: true,
+          }
+        : undefined,
+      extras.length
+        ? {
+            id: "obj_gather",
+            label: `Add ${placedExtras}/${extras.length} of the scene's other cards`,
+            detail:
+              "The timeline cards and the loose exhibits are the raw material for everything else " +
+              "on this board — you cannot stack or string a card you have not put down. Take the " +
+              "ones you think matter; leaving one in the transcript costs you nothing.",
+            done: placedExtras >= extras.length,
+            required: lineGates.placement,
           }
         : undefined,
       timelineOrderTask
         ? {
             id: "obj_timeline",
-            label: "Snap the timeline into order",
-            detail: `Drop each timeline card just below the previous one until it clicks: ${timelineOrderTask.ids
-              .map(label)
-              .join(" → ")}.`,
+            label: "Stack the timeline in order",
+            detail:
+              "Timeline cards are notched. Drop one just below another and it clicks into place; " +
+              "drag it away to pull it back out. Put them in the order you believe the night ran — " +
+              "each card carries its own time, and some of those times are only claims.",
             done: hasRequiredTimelineOrder,
+            required: lineGates.timeline,
           }
         : undefined,
       connectionTasks.length
         ? {
             id: "obj_string",
-            label: `Tie ${connections}/${connectionTasks.length} red strings`,
-            detail: connectionTasks
-              .map((task) => `${label(task.from)} ${task.relationship} ${label(task.to)}`)
-              .join(" · "),
+            label: `Tie ${connections}/${connectionTasks.length} red ${connectionTasks.length === 1 ? "string" : "strings"}`,
+            detail:
+              "Every card on the board has a red pin on its toolbar. Drag from that pin onto another " +
+              "card to tie string between them, and click a string to cut it. String is for pieces " +
+              "that bear on each other — one supporting another, limiting it, or making it possible.",
             done: connections >= connectionTasks.length,
+            required: lineGates.connections,
           }
         : undefined,
       flagTask
         ? {
             id: "obj_flag",
-            label: `Mark a claim “${flagTask.flag}”`,
-            detail: `“${flagTask.target}” — ${flagTask.detail}`,
+            label: "Flag a claim that outruns its evidence",
+            detail:
+              "Press “Flag a claim” in the transcript header, then click any line you think says " +
+              "more than the evidence behind it can carry. Press Escape to stop flagging. You " +
+              "decide which line that is — the flag is your note, and you can take it back.",
             done: hasRequiredFlag,
+            required: false,
           }
         : undefined,
     ].filter((item): item is Objective => Boolean(item));
   }, [
     connectionTasks,
     currentScript,
-    evidenceById,
     flagTask,
     hasRequiredFlag,
     hasRequiredTimelineOrder,
+    lineGates,
     placed,
     placedSourceIds,
-    requiredWorkspaceSourceIds,
+    sceneSourceIds,
     stringConnections,
     timelineOrderTask,
   ]);
@@ -817,22 +957,65 @@ export function InvestigationDesk() {
       currentMessageTasksComplete,
   );
   const canStepForward = visibleCount < chat.length && currentDialogueResolved;
-  const canAdvanceScene = Boolean(sceneComplete && scriptIndex < scriptScenes.length - 1);
+  /* On the last scene "advancing" means leaving the script for the ballot, not stepping to a
+     scene index that does not exist — the old `scriptIndex < length - 1` bound left the final
+     scene with a permanently disabled button and no way out of the run. */
+  const canAdvanceScene = Boolean(sceneComplete && closingStage === "script");
   const canContinueFromLastLine = Boolean(
     !currentMessageIsActionBoard && visibleCount >= chat.length && canAdvanceScene && currentDialogueResolved,
   );
   const primaryAdvancesScene = currentMessageIsActionBoard || canContinueFromLastLine;
   const openObjectives = objectives.filter((objective) => !objective.done);
-  /* A disabled Next button that will not say why is the single most common way a player gets
-     stuck here, so the control always states its own condition. */
+  const openOptionalObjectives = openObjectives.filter((objective) => !objective.required);
+  /**
+   * A disabled Next button that will not say why is the single most common way a player gets
+   * stuck here, so the control always states its own condition — and, because so little is
+   * required now, it states it as an instruction rather than a scolding. It names the cards it
+   * is waiting for and the gesture that moves them, and it never names a pairing, an order or a
+   * line the player is supposed to work out for themselves.
+   */
   const blockedReason = (() => {
     if (primaryAdvancesScene ? canAdvanceScene : canStepForward) return null;
     if (!currentDialogueResolved && currentMessageRequiresReview && !resolvedMessageIds.has(currentMessage?.id ?? "")) {
       return "Answer this line first — flag it, or say nothing is wrong.";
     }
-    if (openObjectives.length) return `Board task left: ${openObjectives[0].label.toLowerCase()}.`;
-    if (visibleCount >= chat.length && !canAdvanceScene) return null;
+    /* Per-line asks belong to the tutorial, where being told exactly what to do is the point. */
+    if (currentMessage && !currentMessageTasksComplete) {
+      const missingLinePieces = (currentMessage.requiresPlacedPieceIds ?? []).filter(
+        (id) => !placedSourceIds.has(id),
+      );
+      if (missingLinePieces.length) {
+        return `Put ${listSourceLabels(missingLinePieces, currentScript, evidenceById)} on the board — click the card in the transcript.`;
+      }
+      if (
+        currentMessage.requiresTimelineOrderIds &&
+        !hasOrderedTimelineStack(currentMessage.requiresTimelineOrderIds, placed)
+      ) {
+        return "Stack those timeline cards in order — drop each one just under the last until it clicks.";
+      }
+      if (currentMessage.requiresConnectionPairs) {
+        return "Drag from a card's red pin onto the card it belongs with to tie string between them.";
+      }
+    }
+    if (missingBlockingSourceIds.length) {
+      return `Pin ${listSourceLabels(missingBlockingSourceIds, currentScript, evidenceById)} to the board — click the card in the transcript, or drag it across.`;
+    }
     return null;
+  })();
+  /* Not a block — what the line says once the door is already open, so a player who is about to
+     walk past the board's remaining work knows what they are leaving behind. Required work is
+     named first when any is left, because it will stop them later even if it is not stopping
+     them now; otherwise the line is explicitly labelled optional so it cannot read as a demand. */
+  const progressNote = (() => {
+    if (blockedReason) return null;
+    const openRequired = openObjectives.filter((objective) => objective.required);
+    if (openRequired.length) {
+      return `Still to do: ${openRequired.map((objective) => objective.label.toLowerCase()).join(" · ")}`;
+    }
+    if (openOptionalObjectives.length) {
+      return `Optional: ${openOptionalObjectives.map((objective) => objective.label.toLowerCase()).join(" · ")}`;
+    }
+    return objectives.length ? "Board tasks done" : null;
   })();
 
   useEffect(() => {
@@ -853,7 +1036,7 @@ export function InvestigationDesk() {
 
   useEffect(() => {
     chatLogRef.current?.scrollTo({ top: chatLogRef.current.scrollHeight });
-  }, [visibleCount]);
+  }, [visibleCount, closingStage]);
 
   useEffect(() => {
     if (!boardNotice) return;
@@ -954,6 +1137,21 @@ export function InvestigationDesk() {
     });
   }
 
+  /**
+   * Both answers are offered on every reviewed line, so this has to cope with a line the scene
+   * was not testing: it records the scene's flag when this *is* that line, and a loose mark on
+   * the line otherwise. It never refuses. A review the player has answered must always resolve —
+   * the alternative is a line that asks a question the UI cannot accept an answer to, which is
+   * the one failure that ends a playthrough outright.
+   */
+  function recordReviewFlag(message: ChatMessage) {
+    if (flagTask && message.text.includes(flagTask.target)) {
+      setReviewFlag(message, flagTask);
+      return;
+    }
+    toggleFlag(message.text, LOOSE_FLAG_DETAIL);
+  }
+
   function resolveCurrentMessage() {
     const messageId = currentMessage?.id;
     if (!messageId) return;
@@ -995,6 +1193,14 @@ export function InvestigationDesk() {
     setIsFlagMode(false);
     setSourceDragPreview(null);
     setStringPreview(null);
+
+    // Past the last scene there is no next scene — there is the jury's own decision.
+    if (isFinalScript) {
+      setBoardNotice(null);
+      setClosingStage("verdict");
+      return;
+    }
+
     setBoardNotice(
       placed.length >= CROWDED_BOARD_COUNT
         ? `${placed.length} pieces are still on the board. Take off what you are done with, or use Clear for a fresh surface.`
@@ -1003,6 +1209,29 @@ export function InvestigationDesk() {
           : null,
     );
     setScriptIndex((index) => (index === scriptIndex ? index + 1 : index));
+  }
+
+  /**
+   * Lock the verdict in.
+   *
+   * The sentence the player wrote is filed as a juror note and the vote goes through
+   * `SUBMIT_VERDICT` — the reducer stays the only thing that mutates state. Neither is graded
+   * here: the sentence has no right answer, and what the case says actually happened is the
+   * reveal's job, which is the next thing on screen.
+   */
+  function deliverVerdict(option: VerdictOption) {
+    const written = [
+      verdictSentence.strongest.trim() ? `Strongest evidence: ${verdictSentence.strongest.trim()}` : "",
+      verdictSentence.limitation.trim() ? `Main limitation: ${verdictSentence.limitation.trim()}` : "",
+      verdictSentence.unresolved.trim() ? `Unresolved: ${verdictSentence.unresolved.trim()}` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    if (written) dispatch({ type: "ADD_NOTE", text: written });
+    dispatch({ type: "SUBMIT_VERDICT", suspectId: option.suspectId, verdict: option.verdict });
+    playSfx("sfx/ui-click", 0.1);
+    setVerdictOption(option);
+    setClosingStage("record");
   }
 
   function toggleExpandedPiece(id: string) {
@@ -1747,53 +1976,48 @@ export function InvestigationDesk() {
                 </div>
                 <div className="chat-bubble">
                   <p>{message.text}</p>
+                  {message.boardTasks?.length ? (
+                    <ul className="chat-board-tasks">
+                      {message.boardTasks.map((task) => (
+                        <li key={task}>{task}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {message.deduction ? (
+                    <details className="chat-deduction">
+                      <summary>Show what this scene establishes</summary>
+                      <p>{message.deduction}</p>
+                    </details>
+                  ) : null}
                   <span>{message.time ?? "court record"}</span>
                 </div>
-                {message.requiresReview && message.reviewAnswer === "flag" && flagTask && message.text.includes(flagTask.target) ? (
-                  <button
-                    className="flag-suggestion"
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      toggleFlag(flagTask.target, flagTask.flag);
-                      setResolvedMessageIds((current) => new Set(current).add(message.id));
-                    }}
-                  >
-                    {flagTask.flag}
-                  </button>
-                ) : null}
                 {message.id === currentMessage?.id && currentMessageRequiresReview && !currentMessageIsActionBoard ? (
                   <div className="line-review-actions" aria-label="Resolve dialogue line">
-                    {currentMessageIsClearReview ? (
-                      <button
-                        className="desk-button"
-                        type="button"
-                        disabled={resolvedMessageIds.has(message.id)}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          playSfx("sfx/ui-click", 0.08);
-                          resolveCurrentMessage();
-                        }}
-                      >
-                        Nothing wrong
-                      </button>
-                    ) : null}
-                    {currentMessageHasFlag ? (
-                      <button
-                        className="desk-button desk-button--flag"
-                        type="button"
-                        disabled={resolvedMessageIds.has(message.id)}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          if (!flagTask) return;
-                          playSfx("sfx/ui-click", 0.08);
-                          setReviewFlag(message, flagTask);
-                          resolveCurrentMessage();
-                        }}
-                      >
-                        Flag this claim
-                      </button>
-                    ) : null}
+                    <button
+                      className="desk-button desk-button--flag"
+                      type="button"
+                      disabled={resolvedMessageIds.has(message.id)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        playSfx("sfx/ui-click", 0.08);
+                        recordReviewFlag(message);
+                        resolveCurrentMessage();
+                      }}
+                    >
+                      Flag this claim
+                    </button>
+                    <button
+                      className="desk-button"
+                      type="button"
+                      disabled={resolvedMessageIds.has(message.id)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        playSfx("sfx/ui-click", 0.08);
+                        resolveCurrentMessage();
+                      }}
+                    >
+                      Nothing wrong
+                    </button>
                   </div>
                 ) : null}
               </div>
@@ -1842,28 +2066,135 @@ export function InvestigationDesk() {
               </div>
             </article>
           ))}
+
+          {closingStage === "verdict" ? (
+            <section className="verdict-card" aria-label="Return a verdict">
+              <h2>{verdictScene?.title ?? "The Verdict"}</h2>
+              <p>
+                {verdictScene?.prompt ??
+                  `Has the prosecution proven its case against ${defendantName} beyond a reasonable doubt?`}
+              </p>
+              {/* The instruction the last scene ends on — "complete the verdict sentence" — now has
+                  the thing that completes it. Free text on purpose: there is no key to match, and
+                  a blank field must never hold the ballot shut. */}
+              <div className="verdict-sentence">
+                <label>
+                  <span>The strongest evidence in this case is…</span>
+                  <input
+                    type="text"
+                    value={verdictSentence.strongest}
+                    placeholder="name the exhibit or testimony that carried the most weight"
+                    onChange={(event) =>
+                      setVerdictSentence((current) => ({ ...current, strongest: event.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  <span>Its main limitation is…</span>
+                  <input
+                    type="text"
+                    value={verdictSentence.limitation}
+                    placeholder="what that evidence cannot establish on its own"
+                    onChange={(event) =>
+                      setVerdictSentence((current) => ({ ...current, limitation: event.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  <span>The unresolved issue that matters most is…</span>
+                  <input
+                    type="text"
+                    value={verdictSentence.unresolved}
+                    placeholder="the question the trial never answered"
+                    onChange={(event) =>
+                      setVerdictSentence((current) => ({ ...current, unresolved: event.target.value }))
+                    }
+                  />
+                </label>
+              </div>
+              <p className="verdict-note">
+                Your sentence is recorded as written, including left blank. It is your reasoning, not
+                a password — nothing here is checked against an answer.
+              </p>
+              <div className="verdict-options">
+                {verdictOptions.map((option) => (
+                  <button
+                    key={option.id}
+                    className="desk-button desk-button--verdict"
+                    type="button"
+                    onClick={() => deliverVerdict(option)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {closingStage === "record" ? (
+            <section className="verdict-card" aria-label="The record">
+              <h2>Verdict entered</h2>
+              <p className="verdict-entered">
+                {defendantName} — {verdictOption?.label ?? "verdict recorded"}. It is entered.
+                Whatever happened that night, this is now the answer.
+              </p>
+              {revealScene ? (
+                <>
+                  <h3>{revealScene.title}</h3>
+                  {revealScene.paragraphs.map((paragraph) => (
+                    <p key={paragraph}>{paragraph}</p>
+                  ))}
+                  {revealScene.mistakes.length ? (
+                    <details className="chat-deduction">
+                      <summary>What was there to find</summary>
+                      <ul>
+                        {revealScene.mistakes.map((mistake) => (
+                          <li key={mistake}>{mistake}</li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : null}
+                </>
+              ) : null}
+              <p className="verdict-note">
+                You left {placed.length} {placed.length === 1 ? "piece" : "pieces"} on the board,{" "}
+                {stringConnections.length} {stringConnections.length === 1 ? "string" : "strings"} tied,
+                and {flags.length} {flags.length === 1 ? "claim" : "claims"} flagged.
+              </p>
+              <div className="verdict-options">
+                <button className="desk-button desk-button--verdict" type="button" onClick={returnToMenu}>
+                  Leave the courthouse
+                </button>
+              </div>
+            </section>
+          ) : null}
         </div>
-        <div className="chat-controls" aria-label="Dialogue controls">
-          <span>{Math.min(visibleCount, chat.length)} / {chat.length}</span>
-          <span className={blockedReason ? "task-progress task-progress--blocked" : "task-progress"}>
-            {blockedReason ?? (objectives.length && !openObjectives.length ? "Board tasks done" : "")}
-          </span>
-          <button
-            className="desk-button"
-            type="button"
-            disabled={primaryAdvancesScene ? !canAdvanceScene : !canStepForward}
-            onClick={() => {
-              playSfx("sfx/ui-click", 0.08);
-              if (primaryAdvancesScene) {
-                advanceScriptScene();
-                return;
-              }
-              setVisibleCount((count) => Math.min(chat.length, count + 1));
-            }}
-          >
-            {primaryAdvancesScene ? "Continue" : "Next"}
-          </button>
-        </div>
+        {closingStage === "script" ? (
+          <div className="chat-controls" aria-label="Dialogue controls">
+            <span>{Math.min(visibleCount, chat.length)} / {chat.length}</span>
+            <span
+              className={blockedReason ? "task-progress task-progress--blocked" : "task-progress"}
+              title={blockedReason ?? progressNote ?? undefined}
+            >
+              {blockedReason ?? progressNote ?? ""}
+            </span>
+            <button
+              className="desk-button"
+              type="button"
+              disabled={primaryAdvancesScene ? !canAdvanceScene : !canStepForward}
+              onClick={() => {
+                playSfx("sfx/ui-click", 0.08);
+                if (primaryAdvancesScene) {
+                  advanceScriptScene();
+                  return;
+                }
+                setVisibleCount((count) => Math.min(chat.length, count + 1));
+              }}
+            >
+              {primaryAdvancesScene ? (isFinalScript ? "Return a verdict" : "Continue") : "Next"}
+            </button>
+          </div>
+        ) : null}
       </aside>
 
       <div
@@ -1913,10 +2244,10 @@ export function InvestigationDesk() {
                 .join(" ")}
               type="button"
               aria-pressed={isBoardHelpOpen}
-              title="What this board is for and how to use it"
-              onClick={() => setIsBoardHelpOpen((open) => !open)}
+              title="What this board is for, what this scene is asking, and how to do it"
+              onClick={() => setIsBoardHelpOpen((open) => (open ? (markBoardHelpSeen(), false) : true))}
             >
-              How it works
+              Instructions
             </button>
             <button
               className="board-bar-button"
@@ -1942,13 +2273,22 @@ export function InvestigationDesk() {
               {objectives.map((objective) => (
                 <li
                   key={objective.id}
-                  className={objective.done ? "board-objective board-objective--done" : "board-objective"}
-                  title={objective.detail}
+                  className={[
+                    "board-objective",
+                    objective.done ? "board-objective--done" : "",
+                    objective.required ? "board-objective--required" : "board-objective--optional",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  title={`${objective.required ? "Required to continue." : "Optional — you can move on without it."} ${objective.detail}`}
                 >
                   <span className="board-objective-mark" aria-hidden="true">
-                    {objective.done ? "✓" : ""}
+                    {objective.done ? "✓" : objective.required ? "" : "·"}
                   </span>
                   <span className="board-objective-label">{objective.label}</span>
+                  {objective.required ? null : (
+                    <span className="board-objective-tag">optional</span>
+                  )}
                 </li>
               ))}
             </ul>
@@ -1971,36 +2311,98 @@ export function InvestigationDesk() {
             <span className="board-dropzone-frame" />
             <strong>Drop evidence here</strong>
             <span>
-              Drag a card out of the transcript on the left. Stack timeline cards to order them,
-              then pull red string between the pieces that belong together.
+              Click a card in the transcript on the left and it lands here — or drag it across.
+              Stack timeline cards to order them, then pull red string between the pieces that bear
+              on each other. “Instructions” above explains the rest.
             </span>
           </div>
         ) : null}
 
+        {/* The one screen that answers "what am I even looking for?" — so it answers that first,
+            then what this particular scene has left open, and only then the mechanics. Every word
+            of it is method: which tool, which gesture, what counts as done. None of it names a
+            pairing, an order, or a line, because working those out is the game. */}
         {isBoardHelpOpen ? (
           <div className="board-help" role="dialog" aria-label="How the evidence board works">
-            <h4>How the evidence board works</h4>
+            <h4>What you are doing here</h4>
+            <p className="board-help-lede">
+              You are a juror, not a detective. Your job is not to work out who did it — it is to
+              decide whether what the court actually showed you is enough to prove the charge. The
+              board is where you lay that out: what was established, what was only claimed, and
+              which pieces hold each other up.
+            </p>
+
+            {objectives.length ? (
+              <>
+                <h4>What this scene is asking</h4>
+                <ul className="board-help-tasks">
+                  {objectives.map((objective) => (
+                    <li key={objective.id} className={objective.done ? "board-help-task--done" : undefined}>
+                      <strong>
+                        {objective.label}
+                        {objective.required ? (
+                          <span className="board-help-flagword"> — required to continue</span>
+                        ) : (
+                          <span className="board-help-flagword board-help-flagword--optional"> — optional</span>
+                        )}
+                      </strong>
+                      <span>{objective.detail}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+
+            <h4>How to work the board</h4>
             <ol>
               <li>
-                <strong>Add a piece.</strong> Drag any card out of the transcript onto the board — or
-                just click it, and it lands on its own.
+                <strong>Put a card down.</strong> Click any card in the transcript and it lands on
+                the board on its own, or drag it if you want it somewhere particular. Nothing is
+                lost either way — <code>×</code> on a card sends it back to the transcript.
               </li>
               <li>
-                <strong>Order the timeline.</strong> Notched timeline cards click together
-                top-to-bottom. Drop one just under another and it snaps; drag it away to pull it
-                back out.
+                <strong>Read what an exhibit says.</strong> <code>+</code> on an evidence card opens
+                the exhibit itself. Read it before you decide what it proves; summaries flatten
+                things.
               </li>
               <li>
-                <strong>Tie red string.</strong> Every piece has a red pin on its toolbar. Drag from
-                the pin onto another piece to connect them. Click a string to cut it.
+                <strong>Build a timeline.</strong> Timeline cards are notched. Drop one just below
+                another and it clicks in; drag it away to pull it out. Order them the way you think
+                the night ran. The time printed on a card is sometimes a fact and sometimes only
+                someone's account of one.
               </li>
               <li>
-                <strong>Read the detail.</strong> The <code>+</code> on an evidence card opens what
-                the exhibit actually says. <code>×</code> takes the piece off the board.
+                <strong>Tie red string.</strong> Each card has a red pin on its toolbar. Drag from
+                the pin onto another card — or click the pin, then click the target. Click a string
+                to cut it. String means "these two bear on each other": one supports another, limits
+                it, or makes it possible.
+              </li>
+              <li>
+                <strong>Flag a claim.</strong> Press <strong>Flag a claim</strong> in the transcript
+                header, then click any line that says more than its evidence can carry. Press
+                <code>Esc</code> to stop. Clicking a flagged line again takes the flag back.
+              </li>
+              <li>
+                <strong>Keep it readable.</strong> <strong>Tidy</strong> re-lays the board with
+                nothing overlapping, <strong>Clear</strong> empties it, and the divider between the
+                board and the transcript can be dragged (or nudged with arrow keys) to give either
+                side more room.
               </li>
             </ol>
-            <p>The board keeps everything across scenes. Nothing is graded — it is your record.</p>
-            <button className="board-bar-button" type="button" onClick={() => setIsBoardHelpOpen(false)}>
+
+            <p>
+              Only the exhibits are required to move on — the timeline, the string and the flags are
+              yours to take or leave, and the game will not stop you either way. Nothing on this
+              board is graded, and it keeps everything you put on it from one scene to the next.
+            </p>
+            <button
+              className="board-bar-button"
+              type="button"
+              onClick={() => {
+                markBoardHelpSeen();
+                setIsBoardHelpOpen(false);
+              }}
+            >
               Got it
             </button>
           </div>
@@ -2229,22 +2631,25 @@ function makeScriptChat(
   );
   const revealedSourceIds = new Set(scene.lines.flatMap((line) => line.revealsPieceIds ?? []));
   const actionPieces = scenePieces.filter((piece) => !revealedSourceIds.has(piece.sourceId));
-  const sourceLabel = (sourceId: string) => sourceLabelForScene(scene, sourceId, evidenceById);
-  const actionText = [
-    scene.puzzle,
-    scene.flagTask
-      ? `Flag: ${scene.flagTask.flag} — ${scene.flagTask.target}. ${scene.flagTask.detail}`
+  const connections = connectionTasksForScene(scene);
+  /**
+   * The board's own card, closing the scene. It used to print the answer key — which pair the
+   * string belongs between, the timeline in finished order, the exact line to flag, and the
+   * scene's conclusion — before the player had done any of it. Now it lists the *gestures* the
+   * scene has left open and stops there.
+   */
+  const boardTasks = [
+    connections.length
+      ? `Tie red string between the pieces that bear on each other — drag from a card's red pin onto the card it limits, supports, or makes possible. There ${connections.length === 1 ? "is one pairing" : `are ${connections.length} pairings`} worth marking here.`
       : undefined,
-    ...connectionTasksForScene(scene).map(
-      (task) =>
-        `Connect: ${sourceLabel(task.from)} ${task.relationship} ${sourceLabel(task.to)}.${task.limit ? ` Limit: ${task.limit}` : ""}`,
-    ),
-    scene.timelineOrderTask ? `Timeline order: ${scene.timelineOrderTask.ids.map(sourceLabel).join(" -> ")}` : undefined,
-    scene.unlockedQuestion ? `Jury question: ${scene.unlockedQuestion}` : undefined,
-    `Deduction: ${scene.deduction}`,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+    scene.timelineOrderTask
+      ? "Stack the timeline cards in the order you believe the night ran. They notch together top to bottom."
+      : undefined,
+    scene.flagTask
+      ? "Flag any claim that says more than its evidence can carry — “Flag a claim” in the transcript header, then click the line."
+      : undefined,
+    scene.unlockedQuestion ? `You can now put this to the witness: “${scene.unlockedQuestion}”` : undefined,
+  ].filter((task): task is string => Boolean(task));
 
   if (scene.id === "script_intake") return lineMessages;
 
@@ -2255,8 +2660,14 @@ function makeScriptChat(
       speakerId: "case_board",
       speaker: "Case Board",
       role: "player actions",
-      text: actionText,
+      text:
+        scene.puzzle ??
+        "Everything this witness gave you is on the table. What you do with it is yours to decide.",
       pieces: actionPieces,
+      boardTasks,
+      /* Kept behind a disclosure the player opens on purpose: it is the scene's conclusion, and
+         reading it before you have formed your own is the whole thing this game is against. */
+      deduction: scene.deduction,
     },
   ];
 }
@@ -2271,13 +2682,29 @@ function sourceLabelForScene(
   return evidenceById.get(sourceId)?.name ?? sourceId;
 }
 
-function requiredSourceIdsForScene(scene: GameplayScriptScene): Set<string> {
+/** Every piece the scene puts within reach of the board. Not every one of them is required —
+ *  `blockingSourceIds` is the much smaller set that can actually hold the player. */
+function sceneSourceIdsForScene(scene: GameplayScriptScene): Set<string> {
   return new Set([
     ...scene.requiredEvidenceIds,
     ...connectionTasksForScene(scene).flatMap((task) => [task.from, task.to]),
     ...(scene.timelineOrderTask?.ids ?? []),
     ...(scene.timelinePieces ?? []).map((piece) => piece.id),
   ]);
+}
+
+/** "the sound test", "the sound test and Lena's statement", "A, B and C" — the names the player
+ *  can already read on the cards, so naming them tells them where to click and nothing more. */
+function listSourceLabels(
+  sourceIds: string[],
+  scene: GameplayScriptScene | undefined,
+  evidenceById: Map<string, EvidenceItem>,
+): string {
+  const labels = sourceIds.map((id) =>
+    scene ? sourceLabelForScene(scene, id, evidenceById) : (evidenceById.get(id)?.name ?? id),
+  );
+  if (labels.length <= 1) return labels[0] ?? "the remaining pieces";
+  return `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`;
 }
 
 function makeLineMessage(

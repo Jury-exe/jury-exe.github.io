@@ -1289,7 +1289,7 @@ export const brooksCase: CaseFile = {
         { id: "gptl_primary_1054", label: "Evan designated primary suspect.", time: "10:54", lane: "confirmed" },
       ],
       flagTask: {
-        target: "Evan could have deleted the report.",
+        target: "Evan could have deleted the report",
         flag: "Unsupported",
         detail: "Possible access does not prove who used the account.",
       },
@@ -1328,7 +1328,7 @@ export const brooksCase: CaseFile = {
         { id: "gptl_vale_death_range", label: "Possible time of death remains active.", time: "9:25-9:50", lane: "uncertain" },
       ],
       flagTask: {
-        target: "I briefly returned for my laptop.",
+        target: "I briefly returned for my laptop",
         flag: "Contradiction",
         detail: "The laptop photo contradicts the stated reason for returning.",
       },
@@ -1369,7 +1369,7 @@ export const brooksCase: CaseFile = {
         { id: "gptl_evan_account_activity", label: "Account activity.", time: "9:39 and 9:44", lane: "uncertain" },
       ],
       flagTask: {
-        target: "I left her alive.",
+        target: "I left her alive",
         flag: "Unsupported",
         detail: "The statement is uncorroborated, not contradicted.",
       },

@@ -1114,6 +1114,33 @@ button {
   white-space: nowrap;
 }
 
+/* Required and optional have to be told apart at a glance, or "optional" is a promise the board
+   makes only in a tooltip. The required chip keeps the amber key light; the optional chip steps
+   back and says so in words. */
+.board-objective--required {
+  border-color: rgba(246, 210, 150, 0.5);
+}
+
+.board-objective--optional {
+  border-style: dashed;
+  border-color: rgba(246, 210, 150, 0.2);
+  color: rgba(255, 238, 205, 0.62);
+}
+
+.board-objective--optional .board-objective-mark {
+  border-style: dashed;
+  border-color: rgba(246, 210, 150, 0.26);
+  color: rgba(255, 238, 205, 0.5);
+}
+
+.board-objective-tag {
+  flex: none;
+  font-size: 0.5rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 238, 205, 0.42);
+}
+
 .board-objective--done {
   border-color: rgba(160, 196, 138, 0.5);
   color: rgba(213, 236, 199, 0.9);
@@ -1256,8 +1283,188 @@ button {
   color: rgba(255, 238, 205, 0.62);
 }
 
+/* The premise, before the mechanics. Reads as body copy rather than as a footnote, because it is
+   the one paragraph that answers "what am I looking for?". */
+.board-help-lede {
+  font-size: 0.82rem !important;
+  line-height: 1.5;
+  color: rgba(255, 240, 213, 0.86) !important;
+}
+
+/* The live per-scene checklist, spelled out. Same objectives as the toolbar chips, with the
+   method attached — and, crucially, with required vs optional stated in words. */
+.board-help-tasks {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-help-tasks li {
+  display: grid;
+  gap: 3px;
+  padding-left: 11px;
+  border-left: 2px solid rgba(246, 210, 150, 0.3);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: rgba(255, 238, 205, 0.74);
+}
+
+.board-help-tasks li.board-help-task--done {
+  border-left-color: rgba(160, 196, 138, 0.6);
+  opacity: 0.6;
+}
+
+.board-help-flagword {
+  font-family: var(--doc);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text, #ffd684);
+}
+
+.board-help-flagword--optional {
+  color: rgba(255, 238, 205, 0.45);
+}
+
 .board-help .board-bar-button {
   justify-self: start;
+}
+
+/* The board's own closing card: the gestures the scene leaves open, and its reading of itself
+   kept behind a disclosure the player opens on purpose. */
+.chat-board-tasks {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding-left: 16px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.chat-deduction {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--edge, rgba(246, 210, 150, 0.22));
+}
+
+.chat-deduction summary {
+  cursor: pointer;
+  font-family: var(--doc);
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+
+.chat-deduction summary:hover {
+  opacity: 1;
+}
+
+.chat-deduction p {
+  margin: 7px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+/* ------------------------------------------------------------------ the closing card
+
+   The last thing in the transcript, and the only part of the run that is not a scene: the
+   verdict sentence, the ballot, and the record. It sits inside the chat log so it scrolls and
+   reads as one more turn of the trial rather than a modal thrown over it. */
+.verdict-card {
+  display: grid;
+  gap: 10px;
+  margin: 4px 2px 8px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--edge-lit);
+  border-radius: var(--r-card);
+  background: rgba(255, 251, 238, 0.97);
+  color: var(--ink-mid);
+}
+
+.verdict-card h2,
+.verdict-card h3 {
+  margin: 0;
+  font-family: var(--doc);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+
+.verdict-card p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.verdict-card .verdict-entered {
+  font-family: var(--doc);
+  font-size: 0.8rem;
+  color: var(--ink);
+}
+
+.verdict-card .verdict-note {
+  font-family: var(--doc);
+  font-size: 0.66rem;
+  line-height: 1.5;
+  color: var(--stone);
+}
+
+.verdict-card .chat-deduction ul {
+  margin: 7px 0 0;
+  padding-left: 16px;
+  display: grid;
+  gap: 5px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.verdict-sentence {
+  display: grid;
+  gap: 9px;
+}
+
+.verdict-sentence label {
+  display: grid;
+  gap: 4px;
+}
+
+.verdict-sentence span {
+  font-family: var(--doc);
+  font-size: 0.64rem;
+  letter-spacing: 0.04em;
+  color: var(--stone);
+}
+
+.verdict-sentence input {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--edge-lit);
+  border-radius: var(--r-sm);
+  background: #fff8e8;
+  font-family: var(--sans);
+  font-size: 0.86rem;
+  color: var(--ink);
+}
+
+.verdict-sentence input:focus-visible {
+  outline: 2px solid rgba(166, 95, 44, 0.55);
+  outline-offset: 1px;
+}
+
+.verdict-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.desk-button--verdict {
+  padding: 9px 16px;
+  font-size: 0.72rem;
 }
 
 .workspace-string-layer {
@@ -5508,13 +5715,12 @@ button {
 }
 
 /* ------------------------------------------------------------------------------------------
-   Research chrome — onboarding (§1.2/§4.3), static control (§2.2), and the sworn ready-gate
-   (§1.3). System-level surfaces, so they lean on the same tokens as the rest of the menu chrome
-   and never introduce a new color. Added with the technical-audit roadmap.
+   Research chrome — onboarding covariates (§4.3) and the sworn ready-gate (§1.3). System-level
+   surfaces, so they lean on the same tokens as the rest of the menu chrome and never introduce
+   a new color. Added with the technical-audit roadmap.
    ------------------------------------------------------------------------------------------ */
 
-.scene--onboard,
-.scene--control {
+.scene--onboard {
   margin: 0 auto;
 }
 
@@ -5522,51 +5728,11 @@ button {
   animation: rise 260ms var(--ease);
 }
 
-.scene--onboard .prompt,
-.scene--control .prompt {
+.scene--onboard .prompt {
   max-width: none;
   margin-bottom: 14px;
   font-size: 1.05rem;
   font-weight: 800;
-}
-
-.onboard-consent,
-.control-instruction {
-  padding: 16px 18px 16px 20px;
-  margin: 10px 0 18px;
-  background:
-    repeating-linear-gradient(0deg, transparent 0 24px, rgba(139, 111, 70, 0.09) 24px 25px),
-    linear-gradient(180deg, rgba(255, 250, 236, 0.86), rgba(231, 217, 191, 0.36)),
-    var(--paper-3);
-  border: 1px solid var(--edge-lit);
-  border-left: 6px solid var(--court-blue);
-  border-radius: 0;
-  color: var(--ink-mid);
-  box-shadow: 0 3px 0 rgba(89, 58, 30, 0.14);
-}
-
-.onboard-consent p,
-.control-instruction p {
-  margin: 0 0 10px;
-}
-.onboard-consent p:last-child,
-.control-instruction p:last-child {
-  margin-bottom: 0;
-}
-
-.onboard-check {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding: 12px 14px;
-  background: rgba(255, 248, 232, 0.62);
-  border: 1px solid var(--edge);
-  color: var(--ink);
-  cursor: pointer;
-}
-.onboard-check input {
-  margin-top: 3px;
-  accent-color: var(--interactive);
 }
 
 .onboard-field {
@@ -5680,54 +5846,6 @@ button {
     linear-gradient(180deg, rgba(216, 169, 40, 0.2), transparent 76%),
     var(--paper-3);
   color: var(--ink);
-}
-
-/* Static control reader */
-.control-head {
-  margin: 22px 0 8px;
-  font-size: 0.78rem;
-  font-family: var(--doc);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ink);
-}
-.control-para {
-  color: var(--ink);
-}
-.control-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-.control-list li {
-  margin: 0;
-  padding: 11px 13px;
-  background: var(--paper-3);
-  border: 1px solid var(--edge-lit);
-  border-left: 6px solid var(--timeline-yellow);
-  box-shadow: 0 2px 0 rgba(89, 58, 30, 0.12);
-  color: var(--ink-mid);
-}
-.control-list strong {
-  color: var(--ink);
-}
-.control-rationale {
-  width: 100%;
-  padding: 12px 14px;
-  background:
-    repeating-linear-gradient(0deg, transparent 0 24px, rgba(139, 111, 70, 0.09) 24px 25px),
-    var(--paper-3);
-  border: 1px solid var(--edge-lit);
-  border-radius: 0;
-  color: var(--ink);
-  font: inherit;
-  resize: vertical;
-}
-.control-rationale:focus {
-  outline: none;
-  border-color: var(--interactive);
 }
 
 /* The "witness is sworn — begin" ready-gate (§1.3) */

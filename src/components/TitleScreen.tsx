@@ -20,8 +20,8 @@ export function TitleScreen({
   onBegin: () => void;
   onHowTo: () => void;
   onCredits: () => void;
-  /** Present only once a consented session exists — clears it and returns to onboarding, the one
-   *  sanctioned way back to the consent form and demographics survey. */
+  /** Present only once a session exists — clears it and returns to onboarding, the one
+   *  sanctioned way back to the demographics survey. */
   onNewSession?: () => void;
 }) {
   const people = useMemo(() => placeCourtroom(caseFile, null), [caseFile]);
@@ -54,7 +54,7 @@ export function TitleScreen({
           </button>
           {onNewSession && (
             <button type="button" className="btn btn--ghost menu-btn menu-btn--minor" onClick={onNewSession}>
-              Start a new session (re-do consent &amp; survey)
+              Start a new session (re-do the survey)
             </button>
           )}
         </nav>
