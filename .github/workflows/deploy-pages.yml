@@ -4,14 +4,6 @@ on:
   push:
     branches:
       - main
-    paths:
-      - "src/**"
-      - "index.html"
-      - "package.json"
-      - "package-lock.json"
-      - "tsconfig.json"
-      - "vite.config.js"
-      - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -45,6 +37,12 @@ jobs:
         run: npm run build
         env:
           VITE_WORKER_URL: ${{ vars.VITE_WORKER_URL }}
+
+      - name: Verify Pages artifact
+        run: |
+          test -f dist/index.html
+          ! grep -R '/src/main.tsx' dist/index.html
+          grep -Eq '/assets/.+\.js' dist/index.html
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
